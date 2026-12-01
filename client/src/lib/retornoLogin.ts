@@ -26,6 +26,25 @@ export function destinoAposLoginSocial(hash: string, caminho: string): string | 
 }
 
 /**
+ * O link de "esqueci minha senha" que caiu FORA da tela de senha nova.
+ *
+ * Desde a troca para jlbanalytics.com (27/09/2026) o domínio não está na lista
+ * de "Redirect URLs" do Supabase. O e-mail pede `/reset-password`, o Supabase
+ * recusa e devolve na raiz do Site URL; o servidor leva ao domínio com o token
+ * intacto, a sessão de recuperação abre — e a pessoa fica na home, logada, sem
+ * o formulário. Para quem esqueceu a senha, o link "não funciona".
+ *
+ * O app corrige o CAMINHO antes da primeira tela (AuthContext, na carga do
+ * módulo), mantendo o token: a página de senha nova recebe o evento de
+ * recuperação exatamente como no caminho certo.
+ */
+export function recuperacaoForaDaTela(hash: string, caminho: string): boolean {
+  if (!hash || !/(?:^#|&)access_token=/.test(hash)) return false;
+  if (!/(?:^#|&)type=recovery(?:&|$)/.test(hash)) return false;
+  return caminho !== "/reset-password";
+}
+
+/**
  * DE ONDE A PESSOA VEIO (Auditoria 21/09, UXP-05).
  *
  * Todo caminho para o login jogava a pessoa em `/dashboard` depois de entrar —

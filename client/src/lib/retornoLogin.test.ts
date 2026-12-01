@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { destinoAposLoginSocial, destinoSeguro, guardarDestino, consumirDestino } from "./retornoLogin";
+import { destinoAposLoginSocial, destinoSeguro, guardarDestino, consumirDestino, recuperacaoForaDaTela } from "./retornoLogin";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +23,29 @@ describe("destinoAposLoginSocial — terminar o caminho de quem voltou do Google
     expect(destinoAposLoginSocial("", "/")).toBeNull();
     expect(destinoAposLoginSocial("#secao-precos", "/")).toBeNull();
     expect(destinoAposLoginSocial("#not_access_token=x", "/")).toBeNull();
+  });
+});
+
+describe("recuperacaoForaDaTela — o link de senha nova que caiu na home", () => {
+  it("🔴 o caso do domínio fora da lista: token de recuperação na raiz", () => {
+    expect(recuperacaoForaDaTela("#access_token=eyJ.abc&expires_in=3600&type=recovery", "/")).toBe(true);
+    expect(recuperacaoForaDaTela("#type=recovery&access_token=eyJ.abc", "/dashboard")).toBe(true);
+  });
+
+  it("já na tela certa, não mexe", () => {
+    expect(recuperacaoForaDaTela("#access_token=eyJ.abc&type=recovery", "/reset-password")).toBe(false);
+  });
+
+  it("login comum e confirmação de cadastro não são recuperação", () => {
+    expect(recuperacaoForaDaTela("#access_token=eyJ.abc", "/")).toBe(false);
+    expect(recuperacaoForaDaTela("#access_token=eyJ.abc&type=signup", "/")).toBe(false);
+    // Palavra inteira: "recoveryX" não é "recovery".
+    expect(recuperacaoForaDaTela("#access_token=eyJ.abc&type=recoveryX", "/")).toBe(false);
+  });
+
+  it("sem token, nada acontece", () => {
+    expect(recuperacaoForaDaTela("", "/")).toBe(false);
+    expect(recuperacaoForaDaTela("#type=recovery", "/")).toBe(false);
   });
 });
 

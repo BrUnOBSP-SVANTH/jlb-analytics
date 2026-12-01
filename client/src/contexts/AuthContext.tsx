@@ -17,7 +17,7 @@ import React, {
 } from "react";
 import { type User, type Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import { destinoAposLoginSocial } from "@/lib/retornoLogin";
+import { destinoAposLoginSocial, recuperacaoForaDaTela } from "@/lib/retornoLogin";
 import { awardPoints } from "@/lib/userProgress";
 import { resolverAceitePendente } from "@/lib/aceite";
 
@@ -46,6 +46,12 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const destinoPosLogin = typeof window === "undefined"
   ? null
   : destinoAposLoginSocial(window.location.hash, window.location.pathname);
+
+// Antes da primeira tela, pelo mesmo motivo: o token precisa estar no endereço
+// quando a página de senha nova abrir. Ver `recuperacaoForaDaTela`.
+if (typeof window !== "undefined" && recuperacaoForaDaTela(window.location.hash, window.location.pathname)) {
+  window.history.replaceState(null, "", `/reset-password${window.location.hash}`);
+}
 
 // ─── Provider ──────────────────────────────────────────────────────────────
 
