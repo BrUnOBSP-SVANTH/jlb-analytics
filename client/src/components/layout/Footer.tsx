@@ -7,6 +7,7 @@ import { Link } from "wouter";
 import { NIVEIS, rotuloDoNivel } from "@shared/niveis";
 import { abrirTutorial } from "@/lib/tutorial";
 import { abrirPreferenciasDeCookies } from "@/lib/cookies";
+import { buscarJson } from "@/lib/api";
 
 /** O e-mail que existe de verdade — o mesmo da Política de Privacidade. */
 const EMAIL_CONTATO = "contato.jlbanalytics@gmail.com";
@@ -25,8 +26,8 @@ function DataFreshness() {
   const [data, setData] = useState<{ lastArticleAt: string | null; lastSnapshotAt: string | null } | null>(null);
 
   useEffect(() => {
-    fetch("/api/health/data")
-      .then((r) => r.ok ? r.json() as Promise<{ available: boolean; lastArticleAt: string | null; lastSnapshotAt: string | null }> : null)
+    // `buscarJson`, a porta única para /api (CLAUDE.md), com dedup e cache curto.
+    void buscarJson<{ available: boolean; lastArticleAt: string | null; lastSnapshotAt: string | null }>("/api/health/data")
       .then((d) => { if (d?.available) setData(d); })
       .catch(() => {});
   }, []);
@@ -34,7 +35,12 @@ function DataFreshness() {
   if (!data || (!data.lastArticleAt && !data.lastSnapshotAt)) return null;
   return (
     <p className="text-[11px] text-muted-foreground text-center tabular-nums">
-      {data.lastArticleAt && <>Cérebro atualizado {timeAgo(data.lastArticleAt)}</>}
+      {/* "Notícias coletadas", e não "Cérebro atualizado": quem abre o site quer
+          saber se as notícias estão chegando, e não sabe o que é o Cérebro. Esta
+          linha sumiu de todas as páginas por dois meses (a consulta estourava o
+          tempo) e o fundador concluiu que o site tinha parado — ver
+          /api/health/data no servidor. */}
+      {data.lastArticleAt && <>notícias coletadas {timeAgo(data.lastArticleAt)}</>}
       {data.lastArticleAt && data.lastSnapshotAt && <span className="mx-1.5 text-border/40">·</span>}
       {/* Isto NÃO é a idade do preço na tela (auditoria de 14/09, item 17). O
           preço vem ao vivo da plataforma a cada minuto — o topo de /mercados

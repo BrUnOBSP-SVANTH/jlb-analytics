@@ -441,11 +441,19 @@ async function startServer() {
       } catch { return null; }
     };
 
-    const [lastArticleAt, lastSnapshotAt, execucoes] = await Promise.all([
-      latest("cerebro_articles", "ingested_at"),
+    // 🔴 A NOTÍCIA MAIS RECENTE SAI DA ÚLTIMA COLETA, não de uma consulta no
+    // acervo (30/11/2026). Com ~90 mil artigos, "o mais novo por ingested_at"
+    // passou a levar 7,8 s — e este pedido desiste em 6. O resultado era `null`,
+    // e o rodapé deixou de dizer "Cérebro atualizado há…" em todas as páginas,
+    // enquanto a coleta seguia entrando de hora em hora. O fundador voltou de
+    // viagem achando que o site tinha parado. A execução da coleta já vem na
+    // consulta das tarefas, que é instantânea.
+    const [lastSnapshotAt, execucoes] = await Promise.all([
       latest("market_snapshots", "snapped_at"),
       execucoesDasTarefas(),
     ]);
+    const coleta = execucoes.find((e) => e.nome === "cerebro-coleta" && e.resultado === "ok");
+    const lastArticleAt = coleta?.ultimaExecucao ?? null;
     // Quais tarefas rodaram, e quais estão atrasadas (INF-03).
     //
     // O frescor do DADO não conta a história toda: uma tarefa pode estar

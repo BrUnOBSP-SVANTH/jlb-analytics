@@ -29,6 +29,24 @@ export interface ExecucaoDeTarefa {
 }
 
 /**
+ * 🔴 FOLGA DE 10% — SEM ELA, TODA TAREFA RODAVA NA METADE DA FREQUÊNCIA.
+ *
+ * Achado em 30/11/2026, depois de dois meses sem ninguém olhar. A execução é
+ * gravada quando a tarefa TERMINA, e o `setInterval` que a chama de novo conta
+ * a partir de quando ela COMEÇOU. Na volta seguinte o tempo decorrido é sempre
+ * o intervalo MENOS a duração da tarefa (a coleta de preços leva ~2 min): "ainda
+ * não deu 24 h", pula — e só roda na volta depois. Diário virou a cada 2 dias,
+ * 2 h virou 4 h. Medido no banco: os registros de preço caíram de 56 mil para
+ * ~27 mil por quinzena exatamente quando esta trava entrou (24/09), e o rodapé
+ * chegou a dizer "histórico de preços gravado há 41h".
+ *
+ * Com a folga, a volta seguinte do relógio sempre conta. O que a trava existe
+ * para impedir continua impedido: um deploy no meio do intervalo (bem antes dos
+ * 90%) não redispara nada.
+ */
+export const FOLGA_DO_INTERVALO = 0.1;
+
+/**
  * Já passou tempo suficiente desde a última vez?
  *
  * Função pura, para a regra ficar testável sem banco: é ela que decide se um
@@ -42,7 +60,7 @@ export function passouODoIntervalo(
   if (!ultimaExecucao) return true;                    // nunca rodou
   const quando = new Date(ultimaExecucao).getTime();
   if (!Number.isFinite(quando)) return true;           // data ilegível: melhor rodar
-  return agora - quando >= intervaloMs;
+  return agora - quando >= intervaloMs * (1 - FOLGA_DO_INTERVALO);
 }
 
 async function lerUltima(nome: string): Promise<string | null | undefined> {

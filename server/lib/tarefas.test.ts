@@ -18,6 +18,18 @@ describe("passouODoIntervalo — o deploy não pode redisparar tudo", () => {
     expect(passouODoIntervalo(horasAtras(7), SEIS_HORAS, AGORA)).toBe(true);
   });
 
+  it("🔴 a volta seguinte do relógio roda, mesmo com a tarefa tendo demorado", () => {
+    // O defeito de 30/11/2026: a execução é gravada no FIM da tarefa, e o
+    // setInterval conta do COMEÇO. Com a coleta levando 2 min, a volta seguinte
+    // via "6h menos 2 min", pulava, e a tarefa rodava a cada 12h.
+    const doisMinutos = 2 * 60_000;
+    const terminouEm = new Date(AGORA - SEIS_HORAS + doisMinutos).toISOString();
+    expect(passouODoIntervalo(terminouEm, SEIS_HORAS, AGORA)).toBe(true);
+    // E o caso diário, que deixou o histórico de preços 41h sem registro.
+    const UM_DIA = 24 * 3600_000;
+    expect(passouODoIntervalo(new Date(AGORA - UM_DIA + doisMinutos).toISOString(), UM_DIA, AGORA)).toBe(true);
+  });
+
   it("tarefa que nunca rodou roda na hora", () => {
     expect(passouODoIntervalo(null, SEIS_HORAS, AGORA)).toBe(true);
   });

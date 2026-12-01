@@ -70,7 +70,8 @@ export default function Termos() {
       <PageHeader title="Termos de Uso" subtitle="As regras para usar a JLB Analytics — e o que você pode esperar de nós." />
       <div className="container py-10 md:py-12">
         <div className="max-w-3xl">
-          <p className="text-xs text-muted-foreground mb-6">Versão {VERSAO} · última atualização em {UPDATED}</p>
+          {/* Data do TEXTO, não do site — ver a nota igual em Privacidade.tsx. */}
+          <p className="text-xs text-muted-foreground mb-6">Versão {VERSAO} deste texto · revisado em {UPDATED}</p>
 
           <div className="rounded-2xl border border-border bg-card p-5 md:p-6 mb-10">
             <h2 className="text-base font-semibold text-foreground">Em 30 segundos</h2>

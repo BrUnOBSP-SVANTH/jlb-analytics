@@ -83,7 +83,10 @@ export default function Privacidade() {
       <PageHeader title="Política de Privacidade" subtitle="Como tratamos os seus dados, em português claro — conforme a LGPD (Lei nº 13.709/2018)." />
       <div className="container py-10 md:py-12">
         <div className="max-w-3xl">
-          <p className="text-xs text-muted-foreground mb-6">Versão {VERSAO} · última atualização em {UPDATED}</p>
+          {/* "Texto revisado em", e não "última atualização": o fundador leu a
+              data desta linha como a última atualização do SITE (30/11/2026). É
+              a data do texto jurídico — os dados mudam todo dia. */}
+          <p className="text-xs text-muted-foreground mb-6">Versão {VERSAO} deste texto · revisado em {UPDATED}</p>
 
           {/* O resumo vem antes de tudo: é o que a maioria lê, e precisa bastar. */}
           <div className="rounded-2xl border border-border bg-card p-5 md:p-6 mb-8">
