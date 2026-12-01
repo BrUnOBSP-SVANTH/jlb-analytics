@@ -50,6 +50,25 @@ export function porVolume<T extends { volume24h?: number; volume?: number }>(a: 
  * sufixo vem SEMPRE de dado real (título do evento, série) — nunca de adivinhação:
  * quando a origem publica errado, o certo é sinalizar, não inventar o título bom.
  */
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/**
+ * "jan/2028" — o prazo como distinguidor de dois eventos com o MESMO título.
+ *
+ * Flagrado pelo doctor em 01/12/2026: o Polymarket tem dois eventos chamados
+ * "OpenAI IPO Closing Market Cap", um que fecha em jan/2027 e outro em
+ * jan/2028. O distinguidor de sempre (o título do evento) é igual ao próprio
+ * título do card, e os dois saíam "OpenAI IPO Closing Market Cap — OpenAI IPO
+ * Closing Market Cap". O que os separa é o prazo. Mês no formato da casa
+ * ("fev/2026"), em UTC para não virar o mês anterior no fuso de Brasília.
+ */
+export function rotuloDePrazo(fim: string | undefined): string | undefined {
+  if (!fim) return undefined;
+  const d = new Date(fim);
+  if (!Number.isFinite(d.getTime())) return undefined;
+  return `${MESES[d.getUTCMonth()]}/${d.getUTCFullYear()}`;
+}
+
 export function desambiguarPorPai<T>(
   itens: T[],
   ler: { titulo: (x: T) => string; pai: (x: T) => string; sufixo: (x: T) => string | undefined },

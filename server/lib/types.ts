@@ -23,7 +23,7 @@ export interface PolyMarketInner {
   volume?: number | string; liquidity?: number | string;
   active?: boolean; closed?: boolean; acceptingOrders?: boolean;
   endDate?: string; outcomePrices?: string; outcomes?: string; clobTokenIds?: string;
-  volume24hr?: number; oneWeekPriceChange?: number; bestBid?: number; bestAsk?: number;
+  volume24hr?: number; oneDayPriceChange?: number; oneWeekPriceChange?: number; bestBid?: number; bestAsk?: number;
   /** Posição da opção no evento, como a plataforma a mostra ("0", "1"…). A lista
    *  de mercados do evento chega embaralhada; é isto que põe a escada em ordem. */
   groupItemThreshold?: string | number;
@@ -41,6 +41,9 @@ export interface PolyMarket {
   eventTitle?: string;
   volume?: number; volume24hr?: number; liquidity?: number;
   weekPriceChange?: number;
+  /** Variação do preço em 24h, na escala 0–1 (0,05 = 5 pp). É o que escolhe o
+   *  "o que mais se mexeu" da home. No card de escada fica vazio, como o semanal. */
+  dayPriceChange?: number;
   featured?: boolean; category?: string;
   closed?: boolean; active?: boolean;
   endDate?: string; outcomePrices?: string; outcomes?: string; clobTokenIds?: string;

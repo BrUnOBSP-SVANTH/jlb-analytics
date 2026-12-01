@@ -6,7 +6,7 @@ import { fetchWithRetry, fetchJSON } from "../lib/fetcher.ts";
 import { parseYesPrice, polyEventUrl } from "../lib/marketNormalize.ts";
 import type { PolyEvent, PolyMarket } from "../lib/types.ts";
 import { log } from "../lib/log.ts";
-import { comOrcamento, desambiguarPorPai, limitePedido, normalizarTitulo } from "../lib/marketCatalog.ts";
+import { comOrcamento, desambiguarPorPai, limitePedido, normalizarTitulo, rotuloDePrazo } from "../lib/marketCatalog.ts";
 import { agruparOpcoesDoEvento } from "../lib/eventoAgregado.ts";
 import { tituloDoGrupo, rotulosSaoSimNao } from "../../shared/descreverMercado.ts";
 
@@ -60,16 +60,34 @@ async function montarCatalogoPoly(closed: boolean): Promise<PolyMarket[]> {
     const ateIso = (dias: number) => new Date(Date.now() + dias * 86_400_000).toISOString();
     const janela = (dias: number) => `&end_date_min=${agoraIso}&end_date_max=${ateIso(dias)}`;
 
+    /**
+     * 🔴 `volume24hr`, SEM sublinhado (medido em 01/12/2026).
+     *
+     * O pedido dizia `order=volume_24hr`, e o gamma passou a responder 422
+     * ("order fields are not valid"). Três das sete páginas — as duas dos mais
+     * negociados no DIA e a da semana — voltavam vazias, e o `allSettled` lá
+     * embaixo as descartava calado: o catálogo ficou só com os gigantes de
+     * volume histórico, que são os mesmos por meses. Era parte do "a home mostra
+     * sempre os mesmos mercados".
+     */
     const pools = await Promise.allSettled([
       ...paginas("volume", 3),
-      ...paginas("volume_24hr", 2),
+      ...paginas("volume24hr", 2),
       ...(closed ? [] : paginas("volume", 1, "&featured=true")),
       // Só faz sentido para o catálogo ATIVO — em "fechados" prazo não existe.
-      ...(closed ? [] : paginas("volume_24hr", 1, janela(7))),
+      ...(closed ? [] : paginas("volume24hr", 1, janela(7))),
       ...(closed ? [] : paginas("volume", 1, janela(30))),
     ]);
 
     // Uma página que falhe não derruba as outras — melhor catálogo menor que tela vazia.
+    // Mas não some sem rastro: 4xx é pedido NOSSO errado (foi assim que o
+    // `volume_24hr` ficou meses fora), não instabilidade da fonte.
+    for (const p of pools) {
+      if (p.status === "rejected") {
+        const motivo = p.reason instanceof Error ? p.reason.message : String(p.reason);
+        (motivo.includes("HTTP 4") ? log.error : log.warn)(`[Polymarket] página do catálogo descartada: ${motivo.slice(0, 200)}`);
+      }
+    }
     const allEvents: PolyEvent[] = pools.flatMap((p) => (p.status === "fulfilled" && p.value ? p.value : []));
 
     // Deduplicate events by slug
@@ -131,6 +149,8 @@ async function montarCatalogoPoly(closed: boolean): Promise<PolyMarket[]> {
             volume24hr: toNum(m.volume24hr) ?? toNum(ev.volume24hr) ?? 0,
             liquidity: toNum(m.liquidity) ?? toNum(ev.liquidity),
             weekPriceChange: m.oneWeekPriceChange,
+            // Número cru, não `toNum`: ele transforma 0 em "sem valor".
+            dayPriceChange: typeof m.oneDayPriceChange === "number" ? m.oneDayPriceChange : undefined,
             featured: ev.featured ?? false,
             category: ev.category ?? ev.tags?.[0]?.label,
             endDate: m.endDate,
@@ -190,6 +210,7 @@ async function montarCatalogoPoly(closed: boolean): Promise<PolyMarket[]> {
           // Variação semanal é de UMA opção. Na disputa ela é a do líder ("subiu
           // 3 pp"); na escada seria a do prazo mais curto fingindo ser o evento.
           weekPriceChange: grupo.tipo === "independentes" ? undefined : lead.weekPriceChange,
+          dayPriceChange: grupo.tipo === "independentes" ? undefined : lead.dayPriceChange,
           endDate: fimDoEvento.endDate,
           _endMs: fimDoEvento._endMs,
         }];
@@ -256,10 +277,16 @@ async function montarCatalogoPoly(closed: boolean): Promise<PolyMarket[]> {
     // quando há colisão, para não poluir o card do mercado que já é específico.
     // No Polymarket o distinguidor vem ANTES ("LoL: A vs B — Game 1: ..."), então
     // o sufixo é o próprio título do evento e o rótulo entra invertido de propósito.
+    // Quando o título do evento É o título do card (evento agrupado), ele não
+    // distingue nada — o que separa dois eventos homônimos é o prazo.
+    const eventoDiz = (m: { question: string; eventTitle?: string }) =>
+      Boolean(m.eventTitle) && m.eventTitle!.trim().toLowerCase() !== m.question.trim().toLowerCase();
     const catalogo = desambiguarPorPai(
       sorted,
-      { titulo: (m) => m.question, pai: (m) => m.eventSlug ?? m.id, sufixo: (m) => m.eventTitle },
-      (m, _t) => ({ ...m, question: `${m.eventTitle} — ${m.question}` }),
+      { titulo: (m) => m.question, pai: (m) => m.eventSlug ?? m.id, sufixo: (m) => (eventoDiz(m) ? m.eventTitle : rotuloDePrazo(m.endDate)) },
+      (m, _t) => (eventoDiz(m)
+        ? { ...m, question: `${m.eventTitle} — ${m.question}` }
+        : { ...m, question: `${m.question} (até ${rotuloDePrazo(m.endDate)})` }),
     );
 
     // Guarda a versão boa para o próximo arranque frio (DES-02). `void`: se o

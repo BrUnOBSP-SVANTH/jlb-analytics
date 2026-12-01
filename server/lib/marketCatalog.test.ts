@@ -1,5 +1,22 @@
 import { describe, it, expect, vi } from "vitest";
-import { comOrcamento, porVolume, desambiguarPorPai, limitePedido, normalizarTitulo, expandirNomeTruncado, confrontoEmTexto, glossarioDeNomes, completarComGlossario } from "./marketCatalog.ts";
+import { comOrcamento, porVolume, desambiguarPorPai, limitePedido, normalizarTitulo, expandirNomeTruncado, confrontoEmTexto, glossarioDeNomes, completarComGlossario, rotuloDePrazo } from "./marketCatalog.ts";
+
+describe("rotuloDePrazo — dois eventos homônimos se separam pelo prazo", () => {
+  it("🔴 o caso do doctor (01/12/2026): o mesmo título, um ano de diferença", () => {
+    // "OpenAI IPO Closing Market Cap" existe duas vezes no Polymarket.
+    expect(rotuloDePrazo("2027-01-01T04:59:00Z")).toBe("jan/2027");
+    expect(rotuloDePrazo("2028-01-01T04:59:00Z")).toBe("jan/2028");
+  });
+
+  it("em UTC: 1º de janeiro às 04:59 não vira dezembro no fuso de Brasília", () => {
+    expect(rotuloDePrazo("2027-01-01T01:00:00Z")).toBe("jan/2027");
+  });
+
+  it("sem data, ou data ilegível, não inventa rótulo", () => {
+    expect(rotuloDePrazo(undefined)).toBeUndefined();
+    expect(rotuloDePrazo("não é data")).toBeUndefined();
+  });
+});
 
 describe("comOrcamento — página que demora não pode derrubar a tela", () => {
   it("devolve o resultado quando chega a tempo", async () => {
