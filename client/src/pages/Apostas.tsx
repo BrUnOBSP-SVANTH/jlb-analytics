@@ -476,8 +476,12 @@ export default function Apostas() {
                 tratamento de dashboard genérico: três números boxeados no canto,
                 nenhum deles a resposta de uma pergunta que alguém tenha feito.
                 Uma frase diz a mesma coisa e cabe numa linha. */}
+            {/* Quebra entre as partes no celular (01/12/2026): servida da cópia
+                guardada, a frase vira "preços de 10:27 · buscando os de agora"
+                e, presa numa linha só, fazia a página rolar 114 px de lado em
+                360 px — justo no arranque frio, que é a visita mais comum. */}
             {!loading && items.length > 0 && (
-              <p className="text-[0.8125rem] text-muted-foreground flex items-center gap-2 shrink-0">
+              <p className="text-[0.8125rem] text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 md:shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-positive animate-pulse" aria-hidden="true" />
                 <span>
                   <span className="font-mono tabular-nums text-foreground">{filtered.length}</span>
