@@ -288,7 +288,9 @@ export default function Nivel2() {
         title="Leitura de Dados"
         subtitle="Dados sem contexto estatístico são ruído com aparência de sinal. Este nível te ensina a ler o que os números realmente dizem — e o que não dizem."
       />
-    <div className="max-w-4xl mx-auto px-4 py-8 space-y-8">
+    {/* Corpo alinhado ao título (forma editorial da casa): com `mx-auto` ele centralizava e descolava do cabeçalho no desktop (30/11/2026). */}
+    <div className="container py-8">
+    <div className="max-w-4xl space-y-8">
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <ZScoreCalculator />
@@ -300,6 +302,7 @@ export default function Nivel2() {
       <ChecagemDeAprendizagem nivel={2} titulo="Concluiu o Nível 2 — Leitura de Dados" />
 
       <LevelNav current={2} />
+    </div>
     </div>
     </div>
   );

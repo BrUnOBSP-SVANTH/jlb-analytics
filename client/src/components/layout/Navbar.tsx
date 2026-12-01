@@ -219,7 +219,14 @@ function UserMenu({ compacto = false }: { compacto?: boolean }) {
       <button
         // UXP-05: guarda onde a pessoa está antes de levá-la ao login.
         onClick={() => { lembrarOndeEstou(); navigate("/login"); }}
-        className="alvo-toque flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-primary text-primary-foreground hover:opacity-90 transition-opacity"
+        // No celular o botão é CONTORNADO (30/11/2026): cheio de dourado, ele
+        // somava com o botão do hero e o do chat três blocos dourados na
+        // primeira tela — e o cabeçalho de 360px parecia todo botão.
+        className={`alvo-toque flex items-center gap-1.5 rounded-lg font-semibold transition-colors ${
+          compacto
+            ? "px-3 py-1.5 text-sm border border-primary/60 text-primary hover:bg-primary/10"
+            : "px-4 py-2 text-xs bg-primary text-primary-foreground hover:opacity-90"
+        }`}
       >
         <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
         Entrar
@@ -344,12 +351,14 @@ function UserMenu({ compacto = false }: { compacto?: boolean }) {
 
 // ── Alert bell ────────────────────────────────────────────────────────────────
 
-function AlertBell() {
+function AlertBell({ ocultarSemUso = false }: { ocultarSemUso?: boolean }) {
   const { alerts, unreadCount, markAllRead, semSeguidos } = useMarketAlerts();
   const [open, setOpen] = useState(false);
   // Desestruturado: ler `d.ref` no JSX conta como acesso a ref durante a
   // renderização para o React Compiler; `ref` solto é reconhecido como ref.
   const { ref: refAlertas, props: propsAlertas } = useDispensar<HTMLDivElement>(open, () => setOpen(false), { aoRolar: false });
+
+  if (ocultarSemUso && semSeguidos && alerts.length === 0) return null;
 
   function handleOpen() {
     const abrindo = !open;
@@ -639,7 +648,10 @@ export function Navbar() {
               toque de distância do botão de tema era acidente esperando. */}
           <div className="flex lg:hidden items-center gap-1">
             <UserMenu compacto />
-            <AlertBell />
+            {/* O sino só fala dos mercados que a pessoa SEGUE (UXP-04). Para quem
+                não segue nenhum, no celular, ele era só um ícone a mais num
+                cabeçalho de 360px — aparece quando passa a ter o que dizer. */}
+            <AlertBell ocultarSemUso />
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
               aria-expanded={mobileOpen}

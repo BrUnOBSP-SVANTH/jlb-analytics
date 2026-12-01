@@ -3,7 +3,7 @@
  * Missão, produto, mercado e roadmap — orientado ao investidor.
  */
 import PageHeader from "@/components/PageHeader";
-import { haQuantoTempo } from "@shared/formato";
+import { haQuantoTempo, magnitude } from "@shared/formato";
 import AnimatedSection from "@/components/AnimatedSection";
 import { useSEO } from "@/hooks/useSEO";
 import { Link } from "wouter";
@@ -48,7 +48,11 @@ export default function Sobre() {
 
   useEffect(() => {
     Promise.all([
-      supabase.from("cerebro_articles").select("id", { count: "exact", head: true }).eq("status", "active"),
+      // `estimated`, e não `exact` (30/11/2026): contar ~90 mil linhas com filtro
+      // estoura o limite de 3 s que o Supabase dá ao visitante — medido: 500 em
+      // 4,3 s na primeira tentativa, a varredura pegou na home e aqui. A tela
+      // mostra o número como aproximado ("≈ 89,8 mil"), que é o que ele é.
+      supabase.from("cerebro_articles").select("id", { count: "estimated", head: true }).eq("status", "active"),
       supabase.from("cerebro_analyses").select("id", { count: "exact", head: true }).eq("status", "active"),
       supabase.from("cerebro_analyses").select("updated_at").eq("status", "active")
         .order("updated_at", { ascending: false }).limit(1),
@@ -61,7 +65,7 @@ export default function Sobre() {
   }, []);
 
   const metrics = [
-    { value: articleCount != null ? articleCount.toLocaleString("pt-BR") : "…", label: "artigos na base Cérebro",          sub: "atualizado diariamente via RSS" },
+    { value: articleCount != null ? `≈ ${magnitude(articleCount)}` : "…", label: "artigos na base Cérebro",          sub: "atualizado diariamente via RSS" },
     // A IDADE VAI JUNTO COM A CONTAGEM. Em 17/09/2026 esta linha dizia "187
     // sínteses IA ativas" enquanto a mais nova era de 14/07 — o sintetizador
     // estava parado havia 65 dias e o número, sozinho, dizia o contrário. Contar

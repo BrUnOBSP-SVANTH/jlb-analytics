@@ -5,9 +5,10 @@
 
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
-import { dolar, reaisExatos, num, haQuantoTempo } from "@shared/formato";
+import { dolar, reaisExatos, num, haQuantoTempo, magnitude } from "@shared/formato";
 import { FONTES_AO_VIVO, QUANTAS_FONTES } from "@shared/plataforma";
 import { buscarJson } from "@/lib/api";
+import { traduzir, pareceEmPortugues } from "@/lib/traducao";
 import { useSEO } from "@/hooks/useSEO";
 import type { Destaques } from "@shared/tiposDestaques";
 import CalibrationTest from "@/components/CalibrationTest";
@@ -75,6 +76,18 @@ function MarketCardSkeleton() {
 function LiveMarketCard({ market }: { market: LiveMarket }) {
   const pct = Math.round(market.yesProb * 100);
 
+  // A home mostrava os destaques em inglês ("Fed Decision in December?", "25 bps
+  // increase") — a primeira coisa que um brasileiro vê do catálogo. Mesma
+  // tradução das outras telas (lib/traducao.ts junta os pedidos dos cards).
+  const [titulo, setTitulo] = useState<string | null>(null);
+  const [desfecho, setDesfecho] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    if (!pareceEmPortugues(market.question)) void traduzir(market.question).then((t) => { if (vivo) setTitulo(t); });
+    if (market.desfecho && !pareceEmPortugues(market.desfecho)) void traduzir(market.desfecho).then((t) => { if (vivo) setDesfecho(t); });
+    return () => { vivo = false; };
+  }, [market.question, market.desfecho]);
+
   /**
    * A probabilidade era colorida por faixa — verde acima de 70, dourado no
    * meio, vermelho abaixo de 40 — e a barra junto. Cinco cards na fileira
@@ -92,12 +105,12 @@ function LiveMarketCard({ market }: { market: LiveMarket }) {
       {market.subtitulo && (
         <p className="text-[11px] text-muted-foreground leading-snug line-clamp-1">{market.subtitulo}</p>
       )}
-      <p className="text-xs text-foreground leading-snug line-clamp-3 group-hover:text-primary transition-colors">
-        {market.question}
+      <p className="text-sm text-foreground leading-snug line-clamp-3 group-hover:text-primary transition-colors" title={market.question}>
+        {titulo ?? market.question}
       </p>
       {/* De quem é a probabilidade — sem isto, "61%" não diz nada (DAD-02). */}
       {market.desfecho && (
-        <p className="text-[11px] font-medium text-foreground/90 leading-snug line-clamp-1">{market.desfecho}</p>
+        <p className="text-xs font-medium text-foreground/90 leading-snug line-clamp-1">{desfecho ?? market.desfecho}</p>
       )}
       <div className="flex items-end justify-between pt-1">
         <span className="text-2xl font-mono font-semibold tabular-nums text-foreground">
@@ -263,7 +276,10 @@ export default function Home() {
     async function loadStats() {
       try {
         const [artRes, mkts, trackRes] = await Promise.allSettled([
-          supabase.from("cerebro_articles").select("id", { count: "exact", head: true }).eq("status", "active"),
+          // `estimated` (30/11/2026): a contagem exata de ~90 mil linhas estourava
+          // o limite de 3 s do Supabase para visitante (500 em 4,3 s, pego pela
+          // varredura). O número aparece como aproximado — ver `tiles` abaixo.
+          supabase.from("cerebro_articles").select("id", { count: "estimated", head: true }).eq("status", "active"),
           // A CONTA vem junto com os destaques, numa resposta de 3 KB. Antes era
           // `getAllMarkets()`: o catálogo inteiro (115 KB) baixado na home para
           // somar dois comprimentos e desenhar oito cards. Ver routes/destaques.ts.
@@ -330,7 +346,9 @@ export default function Home() {
   return (
     <div>
       {/* ── Hero ── */}
-      <section className="relative overflow-hidden py-20 md:py-28 px-4">
+      {/* Respiro menor no celular (30/11/2026): 80px vazios entre a barra do topo
+          e o selo empurravam os botões para fora da primeira tela de 360px. */}
+      <section className="relative overflow-hidden pt-10 pb-12 md:py-28 px-4">
         {/* O fundo é o nosso assunto desenhado, não decoração emprestada: são
             trajetórias de preço saindo da dúvida (50%) e terminando resolvidas em
             0% ou 100% — a forma que só mercado de previsão tem. O gradiente
@@ -419,9 +437,13 @@ export default function Home() {
                 <span className="hidden sm:inline text-border/60">·</span>
               </>
             )}
-            <span><strong className="text-foreground">{QUANTAS_FONTES} fontes</strong> monitoradas ao vivo</span>
+            {/* No celular a faixa fica só com os três indicadores: com os cinco,
+                ela quebrava em duas linhas desencontradas, e a última metade
+                ficava atrás do botão do chat. As duas frases já estão no selo e
+                no botão logo acima. */}
+            <span className="hidden sm:inline"><strong className="text-foreground">{QUANTAS_FONTES} fontes</strong> monitoradas ao vivo</span>
             <span className="hidden sm:inline text-border/60">·</span>
-            <span><strong className="text-foreground">Grátis</strong> para começar</span>
+            <span className="hidden sm:inline"><strong className="text-foreground">Grátis</strong> para começar</span>
           </div>
         </div>
       </section>
@@ -565,15 +587,15 @@ export default function Home() {
       )}
 
       {/* ── How it works ── */}
-      <section className="py-16 px-4">
+      <section className="py-12 md:py-16 px-4">
         <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-12">
+          <div className="text-center mb-8 md:mb-12">
             <h2 className="text-2xl md:text-3xl font-bold text-[var(--titulo)] mb-3">Como funciona</h2>
             <p className="text-muted-foreground text-sm max-w-lg mx-auto">
               Três passos simples para prever com método — mesmo sem experiência prévia.
             </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-6">
             {HOW_IT_WORKS.map((item) => {
               const Icon = item.icon;
               // O número FICA: "veja → calcule → melhore" é uma sequência de
@@ -581,7 +603,7 @@ export default function Home() {
               // d'água solta no canto — ele agora estrutura a linha do título,
               // em vez de flutuar sobre a borda do card.
               return (
-                <div key={item.step} className="p-6 rounded-2xl border border-border/30">
+                <div key={item.step} className="p-5 md:p-6 rounded-2xl border border-border/30">
                   <div className="flex items-center gap-2.5 mb-3">
                     <span className="font-mono text-sm tabular-nums text-muted-foreground" aria-hidden="true">
                       {item.step.replace("#", "")}
@@ -603,9 +625,9 @@ export default function Home() {
       </section>
 
       {/* ── Level Progression ── */}
-      <section className="py-16 px-4 bg-secondary/5 border-t border-border/20">
+      <section className="py-12 md:py-16 px-4 bg-secondary/5 border-t border-border/20">
         <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-10">
+          <div className="text-center mb-8 md:mb-10">
             <h2 className="text-2xl md:text-3xl font-bold text-[var(--titulo)] mb-3">5 Níveis de Conhecimento</h2>
             <p className="text-sm text-muted-foreground max-w-lg mx-auto">
               Do básico ao avançado, no seu ritmo — e os cinco são gratuitos. A ordem é uma
@@ -631,7 +653,9 @@ export default function Home() {
           </div>
           <div className="text-center mt-8">
             <Link href="/nivel/1" onClick={() => track("cta_click", { id: "home_trilha_nivel1" })}>
-              <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-positive/30 text-positive text-sm font-medium hover:bg-positive/5 transition-colors">
+              {/* Era verde. No site, verde quer dizer "subiu" (cor_sem_semantica):
+                  num botão, ele pintava um convite com a cor de um resultado. */}
+              <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-primary/40 text-primary text-sm font-medium hover:bg-primary/10 transition-colors">
                 Começar pelo Nível 1 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </span>
             </Link>
@@ -640,9 +664,9 @@ export default function Home() {
       </section>
 
       {/* ── AI Prediction Feature ── */}
-      <section className="py-16 px-4">
+      <section className="py-12 md:py-16 px-4">
         <div className="max-w-5xl mx-auto">
-          <div className="relative overflow-hidden rounded-2xl border border-dado/30 bg-gradient-to-br from-dado/5 via-primary/5 to-transparent p-8 md:p-10">
+          <div className="relative overflow-hidden rounded-2xl border border-dado/30 bg-gradient-to-br from-dado/5 via-primary/5 to-transparent p-6 md:p-10">
             <div className="absolute top-0 right-0 w-64 h-64 bg-dado/5 rounded-full -translate-y-1/2 translate-x-1/2 pointer-events-none" aria-hidden="true" />
             <div className="relative flex flex-col md:flex-row items-start md:items-center gap-6">
               <div className="w-14 h-14 rounded-2xl bg-dado/10 border border-dado/20 flex items-center justify-center shrink-0">
@@ -739,7 +763,9 @@ export default function Home() {
             {(() => {
               const tiles = [
                 stats.articles > 0 && {
-                  value: <>{stats.articles.toLocaleString("pt-BR")}</>,
+                  // Estimativa do banco, não contagem: "≈" e magnitude, em vez de
+                  // cinco dígitos que fingiriam uma precisão que o número não tem.
+                  value: <>≈ {magnitude(stats.articles)}</>,
                   dot: "bg-gold", label: "artigos no Cérebro", sub: "atualizado diariamente",
                 },
                 stats.markets > 0 && {
@@ -765,8 +791,11 @@ export default function Home() {
                           "30.345" saía "30.34" (auditoria de 14/09, item 15).
                           O número-herói só cresce quando há largura para ele. */}
                       <p className="numeric-hero text-2xl sm:text-4xl md:text-5xl text-foreground leading-none">{t.value}</p>
-                      <p className="text-xs text-muted-foreground mt-3 flex items-center justify-center gap-1.5">
-                        <span className={`w-1 h-1 rounded-full ${t.dot}`} aria-hidden="true" />{t.label}
+                      {/* O marcador só na tela larga: em três colunas de ~110px o
+                          rótulo quebra em duas linhas e o ponto ficava solto à
+                          esquerda, parecendo um caractere perdido. */}
+                      <p className="text-xs text-muted-foreground mt-3 flex items-center justify-center gap-1.5 text-balance">
+                        <span className={`hidden sm:inline-block w-1 h-1 rounded-full shrink-0 ${t.dot}`} aria-hidden="true" />{t.label}
                       </p>
                       <p className="text-[11px] text-muted-foreground mt-0.5">{t.sub}</p>
                     </div>
@@ -779,7 +808,7 @@ export default function Home() {
       )}
 
       {/* ── Final CTA ── */}
-      <section className="py-20 px-4">
+      <section className="py-14 md:py-20 px-4">
         <div className="max-w-xl mx-auto text-center">
           <h2 className="text-2xl md:text-3xl font-bold text-[var(--titulo)] mb-4">
             Faça sua primeira previsão hoje

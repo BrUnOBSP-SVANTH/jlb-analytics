@@ -87,7 +87,11 @@ export default function ChatWidget() {
         // Acima de qualquer painel fixo de rodapé (aviso de cookies, comparação):
         // ver hooks/useFolgaInferior.ts. `transition-all` já anima a subida.
         style={{ bottom: "calc(var(--folga-inferior, 0px) + var(--respiro-flutuante))" }}
-        className={`fixed right-4 sm:right-6 z-40 w-12 h-12 rounded-full bg-primary text-primary-foreground shadow-lg shadow-black/20 flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-300 ${
+        // No celular (30/11/2026): menor e com fundo de cartão. O círculo dourado
+        // sólido de 48px cobria o valor do dólar na home e o "Atualizar" de
+        // /mercados, e era o terceiro bloco dourado da primeira tela. O ícone
+        // continua dourado — o atalho continua achável, só deixou de gritar.
+        className={`fixed right-4 sm:right-6 z-40 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-card text-primary border border-primary/40 sm:bg-primary sm:text-primary-foreground sm:border-transparent shadow-lg shadow-black/20 flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-300 ${
           visivel ? "translate-y-0 opacity-100" : "translate-y-20 opacity-0 pointer-events-none"
         }`}
       >

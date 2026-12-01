@@ -35,7 +35,11 @@ export default function Layout({ children }: { children: ReactNode }) {
           sem responder — e enquanto não responder, não medimos. */}
       <AvisoDeCookies />
       <Navbar />
-      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">{children}</main>
+      {/* Altura mínima de uma tela (menos a barra do topo): enquanto o conteúdo
+          carrega, o rodapé fica abaixo da dobra em vez de aparecer no meio e ser
+          empurrado depois. O Lighthouse media 0,32 de CLS em /mercados, e o
+          rodapé era o maior culpado (30/11/2026). */}
+      <main id="main-content" tabIndex={-1} className="flex-1 min-h-[calc(100svh-3.5rem)] focus:outline-none">{children}</main>
       <Footer />
     </div>
   );

@@ -453,7 +453,9 @@ export default function Nivel1() {
         title="Fundamentos"
         subtitle="A maioria das pessoas perde dinheiro em mercados preditivos não por falta de intuição, mas por nunca ter calculado o Valor Esperado da sua posição. Este nível corrige isso."
       />
-    <div className="max-w-4xl mx-auto px-4 py-8 space-y-8">
+    {/* Corpo alinhado ao título (forma editorial da casa): com `mx-auto` ele centralizava e descolava do cabeçalho no desktop (30/11/2026). */}
+    <div className="container py-8">
+    <div className="max-w-4xl space-y-8">
 
       {/* Alerta pedagógico */}
       <div className="flex items-start gap-3 p-4 rounded-xl border border-warning/30 bg-warning/5">
@@ -494,6 +496,7 @@ export default function Nivel1() {
       <ChecagemDeAprendizagem nivel={1} titulo="Concluiu o Nível 1 — Fundamentos" />
 
       <LevelNav current={1} />
+    </div>
     </div>
     </div>
   );

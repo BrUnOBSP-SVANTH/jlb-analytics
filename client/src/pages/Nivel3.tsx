@@ -338,7 +338,9 @@ export default function Nivel3() {
         title="Modelos Básicos"
         subtitle="Os modelos que o sistema usa por baixo dos panos — agora acessíveis para você calcular, questionar e entender o que cada variável significa."
       />
-    <div className="max-w-4xl mx-auto px-4 py-8 space-y-8">
+    {/* Corpo alinhado ao título (forma editorial da casa): com `mx-auto` ele centralizava e descolava do cabeçalho no desktop (30/11/2026). */}
+    <div className="container py-8">
+    <div className="max-w-4xl space-y-8">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <TaylorCalculator />
         <PoissonCalculator />
@@ -351,6 +353,7 @@ export default function Nivel3() {
       <ChecagemDeAprendizagem nivel={3} titulo="Concluiu o Nível 3 — Modelos Básicos" />
 
       <LevelNav current={3} />
+    </div>
     </div>
     </div>
   );

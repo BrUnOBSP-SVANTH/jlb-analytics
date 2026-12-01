@@ -87,12 +87,18 @@ export default function GraficoDeFundo({ className = "" }: { className?: string 
     let animId = 0;
     let progresso = semMovimento ? 1 : 0;
 
+    // ⚠️ O TAMANHO É LIDO UMA VEZ, e depois só quando muda (30/11/2026). Ler
+    // `clientWidth` dentro de `desenhar()` fazia ~110 leituras de layout durante
+    // a animação — justamente enquanto o resto da home ainda monta, e cada
+    // leitura com o DOM sujo força o navegador a recalcular a página inteira. O
+    // Lighthouse no celular media ~97 ms de "reflow forçado" vindo daqui.
+    let L = canvas.clientWidth;
+    let A = canvas.clientHeight;
+
     function desenhar() {
       const canvas = canvasRef.current;
       if (!canvas || !ctx) return;
       const dpr = window.devicePixelRatio || 1;
-      const L = canvas.clientWidth;
-      const A = canvas.clientHeight;
       if (canvas.width !== L * dpr || canvas.height !== A * dpr) {
         canvas.width = L * dpr;
         canvas.height = A * dpr;
@@ -132,9 +138,13 @@ export default function GraficoDeFundo({ className = "" }: { className?: string 
       // faixa do meio, então cruzam suave e passam por trás do título sem
       // disputar com ele. A leitura do gráfico (uma sobe, outra desce, cruzam)
       // continua inteira.
+      // (30/11/2026) No celular a faixa desceu de 26–74% para 58–94% da altura:
+      // no meio, as curvas cortavam o parágrafo de abertura linha por linha — e
+      // texto riscado por traço é a primeira impressão de "site feio" que o
+      // fundador recebeu. Embaixo, elas passam por trás dos botões, que têm fundo.
       const estreito = L < 640;
-      const topo = estreito ? A * 0.26 : A * 0.08;
-      const alturaUtil = estreito ? A * 0.48 : A * 0.84;
+      const topo = estreito ? A * 0.58 : A * 0.08;
+      const alturaUtil = estreito ? A * 0.36 : A * 0.84;
       const emY = (v: number) => topo + (1 - v) * alturaUtil;
       const emX = (v: number) => v * L;
 
@@ -217,8 +227,16 @@ export default function GraficoDeFundo({ className = "" }: { className?: string 
     desenhar();
     if (!semMovimento) animId = requestAnimationFrame(quadro);
 
-    const aoRedimensionar = () => desenhar();
-    window.addEventListener("resize", aoRedimensionar);
+    // O tamanho muda por rotação, janela ou fonte maior — o observador avisa sem
+    // ninguém precisar perguntar a cada quadro.
+    const medidor = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(([e]) => {
+          L = Math.round(e.contentRect.width);
+          A = Math.round(e.contentRect.height);
+          desenhar();
+        })
+      : null;
+    medidor?.observe(canvas);
 
     // Trocar de tema tem que redesenhar. A animação termina em ~2s e para; sem
     // isto, quem clicasse no sol/lua depois ficaria com o traço do tema anterior
@@ -228,7 +246,7 @@ export default function GraficoDeFundo({ className = "" }: { className?: string 
 
     return () => {
       cancelAnimationFrame(animId);
-      window.removeEventListener("resize", aoRedimensionar);
+      medidor?.disconnect();
       observador.disconnect();
     };
   }, []);

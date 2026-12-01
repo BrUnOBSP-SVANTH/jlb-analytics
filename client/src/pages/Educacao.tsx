@@ -97,7 +97,12 @@ export default function Educacao() {
         title="Do Fundamento à Análise Integrada"
         subtitle="Cada nível constrói sobre o anterior. Você não precisa de matemática avançada para começar — precisa de disposição para questionar o que acreditava saber sobre probabilidade."
       />
-    <div className="max-w-4xl mx-auto px-4 py-8 space-y-16">
+    {/* Forma de página editorial da casa (design_system): `.container` por
+        fora, coluna por dentro alinhada à ESQUERDA. Com `max-w-4xl mx-auto`, o
+        corpo centralizava e descolava do título — em 1440px o cabeçalho começava
+        em x=112 e o primeiro cartão em x=289 (30/11/2026). */}
+    <div className="container py-8">
+    <div className="max-w-4xl space-y-12 md:space-y-16">
 
       {/* Porta de entrada: Aposta ≠ Investimento — o enquadramento que separa
           achismo de método. É a primeira ideia que todo visitante precisa virar,
@@ -341,6 +346,7 @@ export default function Educacao() {
           </span>
         </Link>
       </section>
+    </div>
     </div>
     </div>
   );

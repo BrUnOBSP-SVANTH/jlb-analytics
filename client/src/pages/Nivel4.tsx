@@ -319,7 +319,9 @@ export default function Nivel4() {
         title="Vieses e Psicologia"
         subtitle="Dados corretos com decisões erradas produzem perdas. Este nível te ensina a identificar os padrões de comportamento que destroem retorno — mesmo quando você tem as informações certas."
       />
-    <div className="max-w-4xl mx-auto px-4 py-8 space-y-8">
+    {/* Corpo alinhado ao título (forma editorial da casa): com `mx-auto` ele centralizava e descolava do cabeçalho no desktop (30/11/2026). */}
+    <div className="container py-8">
+    <div className="max-w-4xl space-y-8">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <ProspectCalculator />
         <BrierCalculator />
@@ -331,6 +333,7 @@ export default function Nivel4() {
       <ChecagemDeAprendizagem nivel={4} titulo="Concluiu o Nível 4 — Vieses e Psicologia" />
 
       <LevelNav current={4} />
+    </div>
     </div>
     </div>
   );

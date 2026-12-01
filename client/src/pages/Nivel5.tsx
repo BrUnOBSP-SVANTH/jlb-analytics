@@ -283,7 +283,9 @@ export default function Nivel5() {
         title="Análise Integrada"
         subtitle="O sistema nunca diz o que fazer. Mostra onde os modelos divergem do mercado, por que divergem, e o que essa divergência significa — para que você decida com informação real."
       />
-    <div className="max-w-5xl mx-auto px-4 py-8 space-y-8">
+    {/* Corpo alinhado ao título (forma editorial da casa): com `mx-auto` ele centralizava e descolava do cabeçalho no desktop (30/11/2026). */}
+    <div className="container py-8">
+    <div className="max-w-5xl space-y-8">
 
       {/* Aviso pedagógico principal */}
       <div className="p-4 rounded-xl border border-primary/30 bg-primary/5">
@@ -309,6 +311,7 @@ export default function Nivel5() {
       <ChecagemDeAprendizagem nivel={5} titulo="Concluiu o Nível 5 — Análise Integrada" />
 
       <LevelNav current={5} />
+    </div>
     </div>
     </div>
   );

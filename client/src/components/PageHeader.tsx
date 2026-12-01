@@ -160,7 +160,9 @@ export default function PageHeader({ title, subtitle, nota, image, medida, compa
           de maiúscula, o último elemento embaixo tem descida de letra ou uma
           linha de 11px. Padding simétrico aqui LÊ como sobra, não como folga —
           foi o que a primeira captura mostrou. */}
-      <div className={`container relative ${compacto ? "pt-6 pb-5 md:pt-7 md:pb-6" : "pt-12 pb-9 md:pt-16 md:pb-11"}`}>
+      {/* No celular o respiro encolhe (30/11/2026): 48px em cima e 36px embaixo
+          empurravam o conteúdo de toda página para a segunda tela de 360px. */}
+      <div className={`container relative ${compacto ? "pt-6 pb-5 md:pt-7 md:pb-6" : "pt-8 pb-6 md:pt-16 md:pb-11"}`}>
         <div className="max-w-3xl">
           {/* UMA COR. O tamanho, o peso e o entrelinhamento fazem a hierarquia —
               é para isso que existe uma fonte de display escolhida a dedo. */}

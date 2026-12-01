@@ -321,7 +321,9 @@ export default function Briefing() {
       nota={[briefing?.topTheme, generatedDate && `Gerado em ${generatedDate}`].filter(Boolean).join(". ")}
       medida={medidaDoDia}
     />
-    <div className="max-w-4xl mx-auto px-4 py-8 space-y-8">
+    {/* Corpo alinhado ao título (forma editorial da casa): com `mx-auto` ele centralizava e descolava do cabeçalho no desktop (30/11/2026). */}
+    <div className="container py-8">
+    <div className="max-w-4xl space-y-8">
       <div className="flex justify-end">
         <button
           onClick={() => void fetchBriefing()}
@@ -499,6 +501,7 @@ export default function Briefing() {
           </div>
         </>
       )}
+    </div>
     </div>
     </div>
   );
