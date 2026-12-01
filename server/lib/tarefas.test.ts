@@ -1,5 +1,28 @@
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { passouODoIntervalo, estaAtrasada } from "./tarefas.ts";
+
+describe("o agendamento não depende da hora do boot", () => {
+  // De 24/09 a 30/11/2026 cada tarefa tinha um setInterval do tamanho do
+  // próprio intervalo: depois de um deploy, a diária podia ficar quase 2 dias
+  // sem rodar. Agora todas passam pelo mesmo conferidor de 15 em 15 minutos.
+  const servidor = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "index.ts"), "utf-8");
+  const tabela = servidor.slice(servidor.indexOf("export const INTERVALO_DA_TAREFA"), servidor.indexOf("};", servidor.indexOf("export const INTERVALO_DA_TAREFA")));
+  // Linha a linha, e não `matchAll`: a config de TS do servidor não itera o resultado dele.
+  const nomes = tabela.split("\n").map((l) => /^\s+"([a-z-]+)":/.exec(l)?.[1]).filter((n): n is string => Boolean(n));
+
+  it("toda tarefa da tabela é agendada pelo conferidor de 15 minutos", () => {
+    expect(nomes.length).toBeGreaterThanOrEqual(12);
+    for (const nome of nomes) expect(servidor, nome).toContain(`agendarTarefa("${nome}",`);
+    expect(servidor).toMatch(/VERIFICACAO_DAS_TAREFAS_MS = 15 \* 60_000/);
+  });
+
+  it("nenhuma tarefa volta a ter setInterval próprio", () => {
+    expect(servidor).not.toMatch(/setInterval\(\(\) => \{ void agendar\("/);
+  });
+});
 
 const AGORA = new Date("2026-09-23T12:00:00Z").getTime();
 const horasAtras = (h: number) => new Date(AGORA - h * 3600_000).toISOString();
@@ -74,7 +97,8 @@ describe("INF-03 — todo agendamento passa pelo registro", () => {
   it("cada tarefa agendada declara o próprio intervalo", async () => {
     const fs = await import("node:fs");
     const fonte = fs.readFileSync(new URL("../index.ts", import.meta.url), "utf-8");
-    const agendadas = new Set([...fonte.matchAll(/agendar\("([a-z-]+)"/g)].map((m) => m[1]));
+    // `agendarTarefa` desde 01/12/2026 (o conferidor de 15 em 15 minutos).
+    const agendadas = new Set([...fonte.matchAll(/agendar(?:Tarefa)?\("([a-z-]+)"/g)].map((m) => m[1]));
     const tabela = fonte.slice(fonte.indexOf("INTERVALO_DA_TAREFA"), fonte.indexOf("function agendar"));
     const semIntervalo = [...agendadas].filter((nome) => !tabela.includes(`"${nome}"`));
     expect(semIntervalo, `sem intervalo declarado: ${semIntervalo.join(", ")}`).toEqual([]);

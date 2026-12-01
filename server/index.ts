@@ -65,8 +65,16 @@ const PYTHON_DIR = path.resolve(__dirname, "..", "python");
 const CEREBRO_INTERVAL_MS = 2 * 60 * 60 * 1000;  // 2 horas
 const SNAPSHOT_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 horas
 
-function runPythonScript(script: string, args: string[] = []): Promise<void> {
-  return new Promise((resolve) => {
+/**
+ * Roda um script Python. Por padrão, falha vira só um aviso no log.
+ *
+ * `falhaLanca` (01/12/2026): para a COLETA de notícias, a saída com erro tem que
+ * chegar a `rodarSeVencida` — senão a tarefa é gravada como "ok" e o rodapé do
+ * site anuncia "notícias coletadas há X" sobre uma rodada em que nenhuma fonte
+ * respondeu. Os outros scripts seguem como eram.
+ */
+function runPythonScript(script: string, args: string[] = [], { falhaLanca = false } = {}): Promise<void> {
+  return new Promise((resolve, reject) => {
     const py = spawn("python", [path.join(PYTHON_DIR, script), ...args], {
       env: { ...process.env },
       stdio: ["ignore", "pipe", "pipe"],
@@ -74,11 +82,15 @@ function runPythonScript(script: string, args: string[] = []): Promise<void> {
     py.stdout.on("data", (d: Buffer) => process.stdout.write(`[cerebro:${script}] ${d}`));
     py.stderr.on("data", (d: Buffer) => process.stderr.write(`[cerebro:${script}] ${d}`));
     py.on("close", (code) => {
-      if (code !== 0) log.warn(`[cerebro] ${script} saiu com código ${code}`);
+      if (code !== 0) {
+        log.warn(`[cerebro] ${script} saiu com código ${code}`);
+        if (falhaLanca) return reject(new Error(`${script} saiu com código ${code}`));
+      }
       resolve();
     });
     py.on("error", (err) => {
       log.warn(`[cerebro] Não foi possível iniciar ${script}: ${err.message}`);
+      if (falhaLanca) return reject(err);
       resolve();
     });
   });
@@ -90,10 +102,19 @@ async function runCerebroCollection() {
     return;
   }
   log.info("[cerebro] Iniciando coleta RSS...");
-  await runPythonScript("rss_collector.py", ["--limit", "30"]);
+  // A síntese roda MESMO se a coleta falhar (ela trabalha sobre o acervo que já
+  // existe); a falha da coleta só é devolvida no fim, para a tarefa ser gravada
+  // como erro — que é o que ela foi.
+  let falhaDaColeta: unknown = null;
+  try {
+    await runPythonScript("rss_collector.py", ["--limit", "30"], { falhaLanca: true });
+  } catch (e) {
+    falhaDaColeta = e;
+  }
   log.info("[cerebro] Coleta concluída. Iniciando síntese IA...");
   await runPythonScript("cerebro_synthesizer.py");
   log.info("[cerebro] Síntese concluída.");
+  if (falhaDaColeta) throw falhaDaColeta;
 }
 
 /**
@@ -169,6 +190,30 @@ export const INTERVALO_DA_TAREFA: Record<string, number> = {
 /** Roda a tarefa só se ela não rodou dentro do próprio intervalo. */
 function agendar(nome: string, tarefa: () => unknown): Promise<boolean> {
   return rodarSeVencida(nome, INTERVALO_DA_TAREFA[nome] ?? 6 * 60 * 60_000, async () => { await tarefa(); });
+}
+
+/**
+ * 🔴 TODA TAREFA É CONFERIDA A CADA 15 MINUTOS (01/12/2026), e roda quando está
+ * vencida — em vez de um `setInterval` do tamanho do próprio intervalo.
+ *
+ * Com o relógio do tamanho do intervalo, cada tarefa dependia da hora em que o
+ * servidor subiu: depois de um deploy, a diária só voltava a ser conferida 24 h
+ * depois do boot, e se o boot caísse logo antes do vencimento, ela ficava quase
+ * DOIS dias sem rodar. Somado ao registro pela hora do fim (ver lib/tarefas.ts),
+ * as tarefas rodaram na metade da frequência de 24/09 a 30/11/2026 sem ninguém
+ * ver. Conferir de 15 em 15 minutos custa uma leitura leve no banco por tarefa;
+ * o atraso máximo vira 15 minutos, qualquer que seja a hora do boot.
+ *
+ * O atraso inicial continua diferente por tarefa: espalha as primeiras
+ * conferências depois de cada boot, para não rodar tudo de uma vez.
+ */
+export const VERIFICACAO_DAS_TAREFAS_MS = 15 * 60_000;
+
+function agendarTarefa(nome: string, atrasoInicialMs: number, tarefa: () => unknown): void {
+  setTimeout(() => {
+    void agendar(nome, tarefa);
+    setInterval(() => { void agendar(nome, tarefa); }, VERIFICACAO_DAS_TAREFAS_MS);
+  }, atrasoInicialMs);
 }
 
 async function startServer() {
@@ -810,80 +855,69 @@ async function startServer() {
     log.info("   Tarefas agendadas DESLIGADAS fora da produção (JLB_TAREFAS=1 para ligar) — a cota de IA e o banco são os de produção.");
   }
   if (process.env.SUPABASE_SERVICE_KEY && tarefasAgendadasLigadas()) {
-    setTimeout(() => { void agendar("cerebro-coleta", () => runCerebroCollection()); }, 30_000);
-    setInterval(() => { void agendar("cerebro-coleta", () => runCerebroCollection()); }, CEREBRO_INTERVAL_MS);
+    agendarTarefa("cerebro-coleta", 30_000, () => runCerebroCollection());
     log.info("   Cerebro: coleta automática a cada 2h ✅");
 
     // Limpeza do Cérebro: descarta notícia velha demais para servir a alguém.
     // Sem isto o acervo crescia para sempre (~660 artigos/dia) e o plano gratuito
     // de 500MB do Supabase enchia em menos de dois meses. Roda 1x/dia; a régua e o
     // porquê estão em lib/cerebroLimpeza.ts.
-    setTimeout(() => { void agendar("cerebro-limpeza", () => limparArtigosAntigos({ aplicar: true })); }, 5 * 60_000);
-    setInterval(() => { void agendar("cerebro-limpeza", () => limparArtigosAntigos({ aplicar: true })); }, 24 * 60 * 60_000);
+    agendarTarefa("cerebro-limpeza", 5 * 60_000, () => limparArtigosAntigos({ aplicar: true }));
     log.info("   Cerebro: descarte de notícia antiga, 1×/dia ✅");
 
     // Os prazos de retenção que a Política de Privacidade promete (lib/retencao.ts).
-    setTimeout(() => { void agendar("retencao-dados", () => aplicarRetencao()); }, 7 * 60_000);
-    setInterval(() => { void agendar("retencao-dados", () => aplicarRetencao()); }, 24 * 60 * 60_000);
+    agendarTarefa("retencao-dados", 7 * 60_000, () => aplicarRetencao());
     log.info("   Retenção: apaga o que passou do prazo da Política, 1×/dia ✅");
 
     // Snapshots de mercado: primeira coleta 2min após o boot, depois 1× por dia
-    setTimeout(() => { void agendar("snapshots", () => runMarketSnapshots()); }, 2 * 60_000);
-    setInterval(() => { void agendar("snapshots", () => runMarketSnapshots()); }, SNAPSHOT_INTERVAL_MS);
+    agendarTarefa("snapshots", 2 * 60_000, () => runMarketSnapshots());
     log.info("   Snapshots: coleta diária de mercados ✅");
 
     // Scoring das previsões da IA + resolução de duelos: mesmos preços extremos
-    setTimeout(() => { void agendar("ia-placar-e-duelos", () => Promise.all([scoreAiForecasts(), resolveActiveDuels()])); }, 3 * 60_000);
-    setInterval(() => { void agendar("ia-placar-e-duelos", () => Promise.all([scoreAiForecasts(), resolveActiveDuels()])); }, 6 * 60 * 60 * 1000); // a cada 6h
+    agendarTarefa("ia-placar-e-duelos", 3 * 60_000, () => Promise.all([scoreAiForecasts(), resolveActiveDuels()]));
     log.info("   AI track record + duelos: scoring automático a cada 6h ✅");
 
     // Previsões DO USUÁRIO: antes só resolviam quando ele abria o Dashboard —
     // quem sumia nunca via o resultado nem tinha motivo pra voltar (laço morto).
     // Agora o servidor resolve pelo settlement oficial e avisa por push.
-    setTimeout(() => { void agendar("previsoes-usuario", () => resolveUserPredictions()); }, 5 * 60_000);
-    setInterval(() => { void agendar("previsoes-usuario", () => resolveUserPredictions()); }, 6 * 60 * 60 * 1000);
+    agendarTarefa("previsoes-usuario", 5 * 60_000, () => resolveUserPredictions());
     log.info("   Previsões do usuário: resolução oficial + push de retorno, a cada 6h ✅");
 
     // Banca simulada: paga (ou zera) as apostas fictícias cujo mercado resolveu.
     // Pelo MESMO settlement oficial — sem desfecho da plataforma, a aposta fica
     // aberta. Sem este job a banca nunca fecharia conta, e é justamente a conta
     // fechando que ensina.
-    setTimeout(() => { void agendar("banca-liquidacao", () => resolvePaperBets()); }, 6 * 60_000);
-    setInterval(() => { void agendar("banca-liquidacao", () => resolvePaperBets()); }, 6 * 60 * 60 * 1000);
+    agendarTarefa("banca-liquidacao", 6 * 60_000, () => resolvePaperBets());
     log.info("   Banca simulada: liquidação oficial das apostas, a cada 6h ✅");
 
     // Seed de previsões da IA: 4min após o boot, depois a cada 6h. Frequência
     // subiu de 24h→6h porque o seed agora é news-aware (lê o Cerebro): rodar
     // mais vezes mantém as previsões coladas às notícias recentes, em vez de
     // congeladas por um dia. Cota folgada: 18 mercados × 4/dia = 72 chamadas.
-    setTimeout(() => { void agendar("ia-seed", () => seedAiForecasts()); }, 4 * 60_000);
-    setInterval(() => { void agendar("ia-seed", () => seedAiForecasts()); }, 6 * 60 * 60 * 1000);
+    agendarTarefa("ia-seed", 4 * 60_000, () => seedAiForecasts());
     log.info("   AI seed: previsões news-aware nos top mercados, a cada 6h ✅");
 
     // Resumo semanal por email: checa 1×/dia, RPC entrega só a quem está há 6+ dias sem receber
-    setInterval(() => { void agendar("resumo-semanal", () => sendWeeklyDigests()); }, 24 * 60 * 60 * 1000);
+    agendarTarefa("resumo-semanal", 9 * 60_000, () => sendWeeklyDigests());
     log.info("   Resumo semanal: email aos inscritos (precisa RESEND_API_KEY) ✅");
 
     // Backfill de embeddings do Cerebro: 1×/dia, ~800 (deixa folga p/ as buscas
     // semânticas ao vivo no teto free de 1000/dia do Gemini). Auto-limita e para
     // sozinho quando todos os artigos têm vetor. Inerte sem GEMINI_API_KEY.
-    setTimeout(() => { void agendar("embeddings-backfill", () => runDailyEmbedBackfill()); }, 6 * 60_000);
-    setInterval(() => { void agendar("embeddings-backfill", () => runDailyEmbedBackfill()); }, 24 * 60 * 60 * 1000);
+    agendarTarefa("embeddings-backfill", 6 * 60_000, () => runDailyEmbedBackfill());
     log.info("   Embeddings Cerebro: backfill diário (~800/dia, respeita a cota free) ✅");
 
     // Pré-tradução do catálogo: 10min após o boot, depois a cada 6h. A cadeia
     // de IA traduz muito melhor que o tradutor automático e leva ~10s por lote
     // de 20 — espera que o visitante não pode pagar com 0,1 CPU. Aqui ninguém
     // está esperando, e cada título é traduzido UMA vez na vida (DAD-05).
-    setTimeout(() => { void agendar("traducao-catalogo", () => traduzirCatalogo(`http://localhost:${process.env.PORT ?? 3001}`)); }, 10 * 60_000);
-    setInterval(() => { void agendar("traducao-catalogo", () => traduzirCatalogo(`http://localhost:${process.env.PORT ?? 3001}`)); }, 6 * 60 * 60 * 1000);
+    agendarTarefa("traducao-catalogo", 10 * 60_000, () => traduzirCatalogo(`http://localhost:${process.env.PORT ?? 3001}`));
     log.info("   Tradução: catálogo pré-traduzido pela IA, a cada 6h ✅");
 
     // Modelos esportivos: 8min após o boot, depois 2×/dia. Prever cedo importa —
     // a previsão só vale se estiver gravada ANTES do jogo; e resolver 2×/dia
     // fecha as rodadas do fim de semana sem esperar um dia inteiro.
-    setTimeout(() => { void agendar("esportes", () => runSportsForecast()); }, 8 * 60_000);
-    setInterval(() => { void agendar("esportes", () => runSportsForecast()); }, 12 * 60 * 60 * 1000);
+    agendarTarefa("esportes", 8 * 60_000, () => runSportsForecast());
     log.info("   Esportes: previsão dos próximos jogos + resolução, 2×/dia ✅");
   } else if (!process.env.SUPABASE_SERVICE_KEY) {
     log.warn("   Cerebro/Snapshots: SUPABASE_SERVICE_KEY ausente — coleta manual apenas.");

@@ -42,9 +42,14 @@ export interface ExecucaoDeTarefa {
  *
  * Com a folga, a volta seguinte do relógio sempre conta. O que a trava existe
  * para impedir continua impedido: um deploy no meio do intervalo (bem antes dos
- * 90%) não redispara nada.
+ * 95%) não redispara nada.
+ *
+ * (01/12/2026) Desceu de 10% para 5%. Com a execução gravada pelo COMEÇO e as
+ * tarefas conferidas a cada 15 minutos (server/index.ts, `agendarTarefa`), a
+ * folga só precisa cobrir o atraso da leitura no banco. Com 10%, a previsão da
+ * IA de 6 em 6 horas passaria a rodar a cada ~5h30 e gastaria cota a mais.
  */
-export const FOLGA_DO_INTERVALO = 0.1;
+export const FOLGA_DO_INTERVALO = 0.05;
 
 /**
  * Já passou tempo suficiente desde a última vez?
@@ -76,14 +81,19 @@ async function lerUltima(nome: string): Promise<string | null | undefined> {
   } catch { return undefined; }
 }
 
-/** Registra que a tarefa rodou agora. Falha aqui nunca derruba a tarefa. */
-export async function registrarExecucao(nome: string, resultado: "ok" | "erro", detalhe?: string): Promise<void> {
+/**
+ * Registra a execução. Falha aqui nunca derruba a tarefa.
+ *
+ * `quando` é a hora em que a tarefa COMEÇOU (ver `rodarSeVencida`): é dela que
+ * o relógio do `setInterval` conta, e é com ela que a próxima volta compara.
+ */
+export async function registrarExecucao(nome: string, resultado: "ok" | "erro", detalhe?: string, quando = new Date()): Promise<void> {
   if (!SUPABASE_URL || !SUPABASE_KEY) return;
   try {
     await fetch(`${SUPABASE_URL}/rest/v1/tarefas_execucao?on_conflict=nome`, {
       method: "POST",
       headers: supaWriteHeaders(),
-      body: JSON.stringify([{ nome, ultima_execucao: new Date().toISOString(), resultado, detalhe: detalhe?.slice(0, 300) ?? null }]),
+      body: JSON.stringify([{ nome, ultima_execucao: quando.toISOString(), resultado, detalhe: detalhe?.slice(0, 300) ?? null }]),
       signal: AbortSignal.timeout(8_000),
     });
   } catch (e) {
@@ -98,26 +108,56 @@ export async function registrarExecucao(nome: string, resultado: "ok" | "erro", 
  * novo — e é ele que grava a última execução, para o `/api/health/data` poder
  * dizer se alguma parou.
  */
+/**
+ * Tarefas rodando AGORA neste processo, com a hora em que começaram. Gravar o
+ * início (abaixo) faz a volta seguinte sempre rodar — e, se uma tarefa demorar
+ * mais que o normal, sem esta trava duas cópias dela correriam juntas.
+ *
+ * ⚠️ A trava VENCE depois de um intervalo inteiro. Uma tarefa que trava para
+ * sempre (um fetch sem prazo, por exemplo) não pode segurar todas as próximas
+ * até o servidor reiniciar — seria a mesma parada silenciosa que este arquivo
+ * existe para impedir, só que mais difícil de ver.
+ */
+const emAndamento = new Map<string, number>();
+
 export async function rodarSeVencida(
   nome: string,
   intervaloMs: number,
   tarefa: () => Promise<unknown>,
 ): Promise<boolean> {
+  const desde = emAndamento.get(nome);
+  if (desde !== undefined) {
+    if (Date.now() - desde < intervaloMs) {
+      log.info(`[tarefa] ${nome}: pulou — a execução anterior ainda não terminou`);
+      return false;
+    }
+    log.warn("tarefas", `${nome}: a execução anterior passou de um intervalo inteiro sem terminar — rodando de novo`);
+  }
   const ultima = await lerUltima(nome);
   if (ultima !== undefined && !passouODoIntervalo(ultima, intervaloMs)) {
     log.info(`[tarefa] ${nome}: pulou — rodou em ${ultima}`);
     return false;
   }
+  // 🔴 A hora gravada é a do COMEÇO (30/11/2026). Gravando o fim, a coleta do
+  // Cérebro — que leva ~19 min — deixava a volta seguinte do relógio com "1h40
+  // de 2h" e pulava, mesmo com a folga de 10% (12 min). Começo contra começo,
+  // a diferença é só o tempo de ler o banco, e a folga cobre qualquer duração.
+  const comeco = new Date();
+  emAndamento.set(nome, comeco.getTime());
   try {
     await tarefa();
-    await registrarExecucao(nome, "ok");
+    await registrarExecucao(nome, "ok", undefined, comeco);
     return true;
   } catch (e) {
     // A execução é registrada mesmo no erro: sem isso, uma tarefa que falha
     // seria tentada a cada boot, que é o laço que este achado veio cortar.
-    await registrarExecucao(nome, "erro", String(e instanceof Error ? e.message : e));
+    await registrarExecucao(nome, "erro", String(e instanceof Error ? e.message : e), comeco);
     log.error(`[tarefa] ${nome} falhou:`, e);
     return true;
+  } finally {
+    // Só solta a trava se ainda for desta execução: se uma travada venceu e outra
+    // começou por cima, a que terminar primeiro não pode liberar a da outra.
+    if (emAndamento.get(nome) === comeco.getTime()) emAndamento.delete(nome);
   }
 }
 

@@ -655,6 +655,14 @@ async def cleanup_bad_articles(
 
 # ─── Coleta de um feed ────────────────────────────────────────────────────────
 
+# Fontes que FALHARAM nesta rodada (rede, bloqueio 429, HTTP >= 400) — separadas
+# do "feed sem novidade", que também devolve 0. Se TODAS falharem, a rodada sai
+# com erro (ver main): o servidor registra a tarefa como falha, e o rodapé do
+# site deixa de dizer "notícias coletadas há X" sobre uma coleta que não trouxe
+# nada (01/12/2026).
+FALHAS = {"n": 0}
+
+
 async def collect_feed(
     client: httpx.AsyncClient,
     feed_cfg: dict[str, str],
@@ -681,6 +689,7 @@ async def collect_feed(
             resp = await client.get(feed_url, timeout=15.0, follow_redirects=True)
         except Exception as exc:
             log.warning("Falha ao buscar %s: %s", source, exc)
+            FALHAS["n"] += 1
             return 0
         if resp.status_code != 429:
             break
@@ -690,9 +699,11 @@ async def collect_feed(
 
     if resp is not None and resp.status_code == 429:
         log.warning("  ⚠️ %s BLOQUEADO por rate limit após 3 tentativas — sem coleta desta vez", source)
+        FALHAS["n"] += 1
         return 0
     if resp is not None and resp.status_code >= 400:
         log.warning("  ⚠️ %s respondeu HTTP %s — feed quebrado?", source, resp.status_code)
+        FALHAS["n"] += 1
         return 0
 
     feed = feedparser.parse(resp.text)
@@ -818,6 +829,12 @@ async def main() -> None:
 
         elapsed = time.monotonic() - t0
         log.info("Concluído: %d artigos em %.1fs (janela: %d dias)", total, elapsed, args.days)
+
+        # Nenhuma fonte respondeu: não é "sem novidade", é coleta que não houve.
+        # Sair com erro é o que impede o site de anunciar notícia nova que não veio.
+        if not args.dry_run and feeds and FALHAS["n"] >= len(feeds):
+            log.error("Nenhuma das %d fontes respondeu — rodada sem coleta", len(feeds))
+            sys.exit(2)
 
 
 if __name__ == "__main__":

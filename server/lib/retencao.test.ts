@@ -21,7 +21,7 @@ describe("retenção — o prazo escrito é o prazo executado", () => {
   it("a rotina está agendada no servidor, e só roda com as tarefas ligadas", () => {
     const servidor = ler("server", "index.ts");
     expect(servidor).toMatch(/"retencao-dados":\s+24 \* 60 \* 60_000/);
-    expect(servidor).toMatch(/agendar\("retencao-dados", \(\) => aplicarRetencao\(\)\)/);
+    expect(servidor).toMatch(/agendarTarefa\("retencao-dados", [^,]+, \(\) => aplicarRetencao\(\)\)/);
   });
 
   it("a Política mostra os mesmos meses que a rotina apaga", () => {
