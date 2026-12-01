@@ -25,7 +25,12 @@ import { SUPABASE_URL, SUPABASE_KEY, supaWriteHeaders } from "./supabaseRest.ts"
 import { log } from "./log.ts";
 import { ehProducao } from "./urlPublica.ts";
 
-export type FonteDeCatalogo = "polymarket" | "kalshi";
+/**
+ * "noticias" é a lista pronta da seção de notícias da home (lib/noticiasDosMercados.ts):
+ * mesmo problema do catálogo — montar custa, ler é rede — e a mesma regra de
+ * cópia com data e validade.
+ */
+export type FonteDeCatalogo = "polymarket" | "kalshi" | "noticias";
 
 export interface CatalogoGuardado<T> {
   itens: T[];

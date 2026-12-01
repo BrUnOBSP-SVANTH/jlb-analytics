@@ -23,6 +23,7 @@ import { tarefasAgendadasLigadas } from "./lib/orcamentoIA.ts";
 import { rodarSeVencida, execucoesDasTarefas, estaAtrasada } from "./lib/tarefas.ts";
 import { mercadoQueLiquida } from "../shared/liquidacao.ts";
 import { traduzirCatalogo } from "./lib/traducaoCatalogo.ts";
+import { atualizarNoticiasDosMercados } from "./lib/noticiasDosMercados.ts";
 import { mercadoMereceAlerta } from "./lib/alertasMercado.ts";
 import { emailEnabled } from "./lib/email.ts";
 
@@ -185,6 +186,7 @@ export const INTERVALO_DA_TAREFA: Record<string, number> = {
   "esportes":            12 * 60 * 60_000,
   "traducao-catalogo":    6 * 60 * 60_000,
   "retencao-dados":      24 * 60 * 60_000,
+  "noticias-dos-mercados": 2 * 60 * 60_000,
 };
 
 /** Roda a tarefa só se ela não rodou dentro do próprio intervalo. */
@@ -913,6 +915,12 @@ async function startServer() {
     // está esperando, e cada título é traduzido UMA vez na vida (DAD-05).
     agendarTarefa("traducao-catalogo", 10 * 60_000, () => traduzirCatalogo(`http://localhost:${process.env.PORT ?? 3001}`));
     log.info("   Tradução: catálogo pré-traduzido pela IA, a cada 6h ✅");
+
+    // Notícias dos mercados (home): cruza o que o Cérebro coletou com o
+    // catálogo e guarda a lista pronta. 12 min após o boot — depois do catálogo
+    // aquecido —, depois a cada 2h, no ritmo da coleta.
+    agendarTarefa("noticias-dos-mercados", 12 * 60_000, () => atualizarNoticiasDosMercados());
+    log.info("   Notícias dos mercados: lista da home, a cada 2h ✅");
 
     // Modelos esportivos: 8min após o boot, depois 2×/dia. Prever cedo importa —
     // a previsão só vale se estiver gravada ANTES do jogo; e resolver 2×/dia

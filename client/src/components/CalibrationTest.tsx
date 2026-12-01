@@ -49,10 +49,15 @@ const QUESTIONS: { claim: string; answer: boolean; note: string }[] = [
     answer: false,
     note: "Errar faz parte: se 90% acertasse sempre, o número certo seria 100%. Um mercado bem calibrado erra 1 em cada 10 vezes ali — e é isso que torna o 90% honesto.",
   },
+  // Aqui havia "o brasileiro movimenta mais de R$ 20 bilhões por mês em
+  // apostas", marcada como VERDADEIRA com uma nota que dizia R$ 19,5 bi — menos
+  // que 20. E desde a MP 1.394 (25/09/2026) a aposta de quota fixa é proibida:
+  // o presente do verbo descrevia um mercado que deixou de existir. Trocada por
+  // um número que nós medimos (`pnpm backtest:sports`).
   {
-    claim: "O brasileiro movimenta mais de R$ 20 bilhões por mês em apostas.",
-    answer: true,
-    note: "O Comsefaz mediu R$ 351 bilhões movimentados via Pix entre outubro de 2024 e março de 2026 — cerca de R$ 19,5 bilhões por mês. As famílias PERDERAM R$ 62,5 bilhões nesse período.",
+    claim: "Um modelo estatístico clássico de gols (Poisson), aplicado ao Brasileirão, prevê os resultados melhor do que usar só a frequência de vitórias, empates e derrotas da própria liga.",
+    answer: false,
+    note: "Não na nossa medição: em 235 jogos reais do Brasileirão, previstos usando só o passado, o Poisson errou mais do que essa régua simples. Modelo sofisticado não garante acerto — por isso medimos antes de dizer que algo funciona.",
   },
 ];
 const CONF = [50, 60, 70, 80, 90, 99];

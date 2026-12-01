@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { montarDestaques, ttlDaVitrine } from "./destaques.ts";
+import { montarDestaques, ttlDaVitrine, ehConfronto } from "./destaques.ts";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -66,6 +66,74 @@ describe("montarDestaques — o pouco que a home precisa", () => {
   it("volume cai para o de 24h quando não há total", () => {
     const [d] = montarDestaques([mercado({ volume: undefined, volume24hr: 77 })], 0).destaques;
     expect(d.volume).toBe(77);
+  });
+});
+
+describe("a fileira do movimento — o que mais se mexeu em 24h", () => {
+  // 30/11/2026: o fundador voltou de dois meses fora e achou o site parado. A
+  // fileira escolhia por volume, e os maiores mercados duram meses.
+  const AGORA = new Date("2026-12-01T12:00:00Z").getTime();
+  const longe = new Date(AGORA + 30 * 86_400_000).toISOString();
+  const m = (id: string, variacao: number | undefined, over: Record<string, unknown> = {}) => ({
+    id, question: "q" + id, outcomePrices: '["0.40","0.60"]', volume: 1e6, volume24hr: 50_000,
+    endDate: longe, dayPriceChange: variacao, ...over,
+  });
+
+  it("🔴 ordena pelo TAMANHO do movimento, para cima ou para baixo", () => {
+    const r = montarDestaques([m("a", 0.03), m("b", -0.12), m("c", 0.05), m("d", 0.02), m("e", 0.08)], 0, 8, AGORA);
+    expect(r.criterio).toBe("movimento");
+    expect(r.destaques.map((d) => d.id)).toEqual(["b", "e", "c", "a", "d"]);
+    expect(r.destaques[0].variacao24h).toBeCloseTo(-0.12, 5);
+  });
+
+  it("volume baixo não entra: num mercado vazio, um negócio só move o preço", () => {
+    const r = montarDestaques([m("vazio", 0.30, { volume24hr: 800 }), m("a", 0.03), m("b", 0.04), m("c", 0.05), m("d", 0.06)], 0, 8, AGORA);
+    expect(r.criterio).toBe("movimento");
+    expect(r.destaques.map((d) => d.id)).not.toContain("vazio");
+  });
+
+  it("quem fecha em menos de 48h não entra — anda porque está chegando ao fim", () => {
+    const amanha = new Date(AGORA + 20 * 3_600_000).toISOString();
+    const r = montarDestaques([m("fim", 0.40, { endDate: amanha }), m("a", 0.03), m("b", 0.04), m("c", 0.05), m("d", 0.06)], 0, 8, AGORA);
+    expect(r.destaques.map((d) => d.id)).not.toContain("fim");
+  });
+
+  it("🔴 partida ao vivo não entra — o preço anda com o placar (medido em 01/12)", () => {
+    const jogo = m("jogo", 0.16, { question: "Chisinau 2: Kai Wehnelt vs Louis Wessels" });
+    const r = montarDestaques([jogo, m("a", 0.03), m("b", 0.04), m("c", 0.05), m("d", 0.06)], 0, 8, AGORA);
+    expect(r.criterio).toBe("movimento");
+    expect(r.destaques.map((d) => d.id)).not.toContain("jogo");
+  });
+
+  it("'vs' só como palavra: título que apenas contém as letras continua valendo", () => {
+    expect(ehConfronto("Lakers vs. Celtics")).toBe(true);
+    expect(ehConfronto("Hersonissos 5: Michael Geerts vs Jacopo Vasami")).toBe(true);
+    expect(ehConfronto("Will Elvs launch a token?", "Canvs IPO in 2026?")).toBe(false);
+  });
+
+  it("quase decidido é resultado, não movimento", () => {
+    const decidido = m("acabou", 0.80, { outcomePrices: '["0.96","0.04"]' });
+    const r = montarDestaques([decidido, m("a", 0.03), m("b", 0.04), m("c", 0.05), m("d", 0.06)], 0, 8, AGORA);
+    expect(r.destaques.map((d) => d.id)).not.toContain("acabou");
+  });
+
+  it("dia parado: volta à ordem do catálogo, e o critério diz que voltou", () => {
+    const r = montarDestaques([m("a", 0.001), m("b", undefined), m("c", 0.05)], 0, 8, AGORA);
+    expect(r.criterio).toBe("volume");
+    expect(r.destaques.map((d) => d.id)).toEqual(["a", "b", "c"]);
+    expect(r.destaques.every((d) => d.variacao24h === undefined)).toBe(true);
+  });
+
+  it("evento de várias opções: a variação só vale se for do número que o card mostra", () => {
+    // O líder da descrição é "Manter" (62%), mas a variação do catálogo é da 1ª
+    // opção (30%). "+15 pp" ao lado de "Manter 62%" seria número de outra pessoa.
+    const evento = m("evento", 0.15, {
+      question: "25 bps", eventTitle: "Decisão do Fed", outcomes: '["25 bps","Manter","50 bps"]',
+      outcomePrices: '["0.30","0.62","0.08"]',
+    });
+    const r = montarDestaques([evento, m("a", 0.03), m("b", 0.04), m("c", 0.05), m("d", 0.06)], 0, 8, AGORA);
+    expect(r.criterio).toBe("movimento");
+    expect(r.destaques.map((d) => d.id)).not.toContain("evento");
   });
 });
 

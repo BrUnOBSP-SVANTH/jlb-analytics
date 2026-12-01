@@ -5,7 +5,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
-import { dolar, reaisExatos, num, haQuantoTempo, magnitude } from "@shared/formato";
+import { dolar, reaisExatos, num, haQuantoTempo, magnitude, pp } from "@shared/formato";
 import { FONTES_AO_VIVO, QUANTAS_FONTES } from "@shared/plataforma";
 import { buscarJson } from "@/lib/api";
 import { traduzir, pareceEmPortugues } from "@/lib/traducao";
@@ -14,6 +14,7 @@ import type { Destaques } from "@shared/tiposDestaques";
 import CalibrationTest from "@/components/CalibrationTest";
 import MarginOfError from "@/components/MarginOfError";
 import VideoDaPagina from "@/components/VideoDaPagina";
+import NoticiasDosMercados from "@/components/NoticiasDosMercados";
 import { MODEL_COUNT } from "@/lib/brand";
 import { track } from "@/lib/analytics";
 import { Link } from "wouter";
@@ -52,6 +53,8 @@ interface LiveMarket {
   desfecho?: string;
   yesProb: number;  // 0–1
   volume: number;
+  /** Quanto `yesProb` andou em 24h (0–1). Só na fileira do movimento. */
+  variacao24h?: number;
   source: "Polymarket";
 }
 
@@ -116,9 +119,20 @@ function LiveMarketCard({ market }: { market: LiveMarket }) {
         <span className="text-2xl font-mono font-semibold tabular-nums text-foreground">
           {pct}<span className="text-xs align-top text-muted-foreground">%</span>
         </span>
-        {/* Dividia por mil UMA vez e parava: US$ 1,27 bilhão saía como
-            "$1273912k" nos cards em destaque (HOME-01). */}
-        {market.volume > 0 && (
+        {/* Na fileira do movimento, o lado direito diz o quanto o número
+            andou — é por isso que o card está ali. Verde e vermelho aqui são
+            MOVIMENTO, o único lugar onde a cor tem lado; o sinal repete a
+            direção para quem não distingue as duas. Fora dela, o volume. */}
+        {market.variacao24h !== undefined ? (
+          <span className="text-right leading-tight" title="Quanto a probabilidade andou nas últimas 24 horas">
+            <span className={`block text-sm font-mono font-semibold tabular-nums ${market.variacao24h > 0 ? "text-positive" : "text-negative"}`}>
+              {pp(market.variacao24h * 100, 0)}
+            </span>
+            <span className="block text-[11px] text-muted-foreground">em 24 h</span>
+          </span>
+        ) : market.volume > 0 && (
+          /* Dividia por mil UMA vez e parava: US$ 1,27 bilhão saía como
+             "$1273912k" nos cards em destaque (HOME-01). */
           <span className="text-xs text-muted-foreground" title="Volume negociado no mercado">
             {dolar(market.volume)}
           </span>
@@ -206,12 +220,18 @@ const HOW_IT_WORKS = [
 ];
 
 /**
- * Os três números que a home usa para dizer por que a plataforma existe.
+ * Os números que a home usa para dizer por que a plataforma existe.
  *
- * ⚠️ Escritos como o Brasil escreve (Auditoria 21/09, TXT-01): "0,04%" e
- * "R$ 30 bi", não "0.04%" e "R$30bi". Número é texto: se ele aparece na língua
- * errada numa página em português, a primeira coisa que o leitor aprende é que
- * a plataforma copia sem conferir.
+ * ⚠️ Escritos como o Brasil escreve (Auditoria 21/09, TXT-01): "0,04%", não
+ * "0.04%". Número é texto: se ele aparece na língua errada numa página em
+ * português, a primeira coisa que o leitor aprende é que a plataforma copia sem
+ * conferir.
+ *
+ * Eram três. O terceiro — "R$ 19,5 bi movimentados por mês em apostas no
+ * Brasil" — saiu em 01/12/2026: desde a MP 1.394 (25/09/2026) a aposta de quota
+ * fixa é proibida, e o número no presente descrevia um mercado que deixou de
+ * existir. Volume de aposta na vitrine também lê como propaganda do setor, que
+ * a mesma MP proíbe.
  */
 const SOCIAL_PROOF = [
   {
@@ -225,17 +245,6 @@ const SOCIAL_PROOF = [
     label: "das contas capturaram mais de 70% de todo o lucro",
     source: "Análise de DeFi Oasis sobre 1,7 mi de endereços",
     url: "https://cryptonews.com/news/70-of-polymarket-traders-lost-money-as-top-0-04-captured-most-profits-research/",
-  },
-  {
-    // ⚠️ AQUI SE LIA "R$ 30 bi — fluxo mensal para apostas (BCB 2025)", e as
-    // duas metades estavam erradas (Auditoria 21/09, TXT-04). A fonte é o
-    // Comsefaz, não o BCB, e o estudo mede R$ 351 bi em DEZOITO meses
-    // (out/2024 a mar/2026) — R$ 19,5 bi por mês, não 30. Conferido na fonte
-    // em 24/09.
-    value: "R$ 19,5 bi",
-    label: "movimentados por mês em apostas no Brasil, via Pix",
-    source: "Comsefaz, Boletim Fiscal dos Estados (ago/2026)",
-    url: "https://agenciabrasil.ebc.com.br/economia/noticia/2026-08/familias-brasileiras-perderam-r-625-bilhoes-para-bets-em-2025",
   },
 ];
 
@@ -255,6 +264,7 @@ const CHAVE_FAIXA_BOAS_VINDAS = "jlb_faixa_boas_vindas";
 export default function Home() {
   useSEO("Preveja melhor, decida com método", "Educação quantitativa para mercados preditivos: aprenda a pensar em probabilidades e meça sua própria calibração. Polymarket e Kalshi ao vivo, método Superforecaster, e um histórico auditável — inclusive quando erramos.");
   const [markets, setMarkets] = useState<LiveMarket[]>([]);
+  const [criterio, setCriterio] = useState<Destaques["criterio"]>("volume");
   const [marketsLoading, setMarketsLoading] = useState(true);
   const [showBanner, setShowBanner] = useState(() => {
     try { return !localStorage.getItem(CHAVE_FAIXA_BOAS_VINDAS); } catch { return false; }
@@ -329,9 +339,11 @@ export default function Home() {
           desfecho: m.desfecho,
           yesProb: m.prob,
           volume: m.volume,
+          variacao24h: m.variacao24h,
           source: "Polymarket",
         }));
         setMarkets(items);
+        setCriterio(dados?.criterio === "movimento" ? "movimento" : "volume");
       } catch {
         // silently fallback — empty state shown
       } finally {
@@ -467,13 +479,17 @@ export default function Home() {
           anulam, e ainda interrompiam a passagem do quiz para os mercados. */}
 
       {/* ── Live Markets Strip ── */}
-      <section className="py-8 px-4 border-y border-border/20 bg-secondary/5" aria-label="Mercados em destaque">
+      {/* O título diz POR QUE estes cards (01/12/2026). A fileira era sempre
+          a dos maiores volumes — gigantes que duram meses — e o site parecia
+          parado de uma semana para outra. Agora ela mostra o que mais andou no
+          dia; num dia parado o servidor volta ao volume, e o título acompanha. */}
+      <section className="py-8 px-4 border-y border-border/20 bg-secondary/5" aria-label={criterio === "movimento" ? "O que mais se mexeu em 24 horas" : "Mercados em destaque"}>
         <div className="max-w-5xl mx-auto">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-positive animate-pulse" aria-hidden="true" />
               <span className="text-sm text-muted-foreground">
-                Mercados em destaque
+                {criterio === "movimento" ? "O que mais se mexeu em 24 horas" : "Mercados em destaque"}
               </span>
             </div>
             <Link href="/mercados">
@@ -498,6 +514,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <NoticiasDosMercados />
 
       {/* ── Daily Briefing ── */}
       {briefing && (
@@ -720,9 +738,9 @@ export default function Home() {
             Decidir no achismo custa caro
           </h2>
           <p className="text-center text-sm text-muted-foreground mb-8">
-            Três números de fontes públicas, com a fonte ao lado de cada um.
+            Dois números de fonte pública, com a fonte ao lado de cada um.
           </p>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-3xl mx-auto">
             {SOCIAL_PROOF.map((stat) => (
               <div key={stat.value} className="p-6 rounded-xl border border-border/20 text-center">
                 {/* Era `text-negative`. O vermelho aqui é o mesmo da queda de

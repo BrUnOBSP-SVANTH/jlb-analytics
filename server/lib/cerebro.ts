@@ -9,7 +9,12 @@ import { extractJson } from "./extractJson.ts";
 import { embedText, embeddingsEnabled } from "./embeddings.ts";
 import { enriquecerComPortugues, paraPortugues } from "../../shared/vocabulario.ts";
 
-interface CerebroHit { title: string; summary: string; source: string; category?: string; kind: "síntese" | "artigo"; date?: string; _semantic?: boolean; _sim?: number; _preciso?: boolean }
+interface CerebroHit {
+  title: string; summary: string; source: string; category?: string; kind: "síntese" | "artigo"; date?: string;
+  /** Só no artigo achado pela busca full-text: a seção de notícias da home linka a fonte. */
+  url?: string; coletadaEm?: string;
+  _semantic?: boolean; _sim?: number; _preciso?: boolean;
+}
 
 const STOPWORDS = new Set([
   // PT
@@ -407,7 +412,7 @@ async function queryCerebro(kw: string, op: "plfts" | "wfts" | "fts" = "plfts"):
 
   const [synthRes, artRes] = await Promise.allSettled([
     fetch(`${SUPABASE_URL}/rest/v1/cerebro_analyses?fts=${op}(portuguese).${enc}&status=eq.active&select=title,content,wiki_date&order=wiki_date.desc&limit=3`, { headers, signal: AbortSignal.timeout(6_000) }),
-    fetch(`${SUPABASE_URL}/rest/v1/cerebro_articles?fts=${op}(portuguese).${enc}&status=eq.active&select=title,summary,source,category,published_at&order=published_at.desc&limit=6`, { headers, signal: AbortSignal.timeout(6_000) }),
+    fetch(`${SUPABASE_URL}/rest/v1/cerebro_articles?fts=${op}(portuguese).${enc}&status=eq.active&select=title,summary,source,category,published_at,url,ingested_at&order=published_at.desc&limit=6`, { headers, signal: AbortSignal.timeout(6_000) }),
   ]);
 
   const hits: CerebroHit[] = [];
@@ -416,8 +421,11 @@ async function queryCerebro(kw: string, op: "plfts" | "wfts" | "fts" = "plfts"):
     for (const r of rows) hits.push({ title: r.title, summary: (r.content ?? "").slice(0, 400), source: "Cerebro IA", kind: "síntese", date: r.wiki_date ?? undefined });
   }
   if (artRes.status === "fulfilled" && artRes.value.ok) {
-    const rows = await artRes.value.json() as Array<{ title: string; summary: string | null; source: string; category: string | null; published_at: string | null }>;
-    for (const r of rows) hits.push({ title: r.title, summary: (r.summary ?? "").slice(0, 250), source: r.source, category: r.category ?? undefined, kind: "artigo", date: r.published_at ?? undefined });
+    const rows = await artRes.value.json() as Array<{ title: string; summary: string | null; source: string; category: string | null; published_at: string | null; url?: string | null; ingested_at?: string | null }>;
+    for (const r of rows) hits.push({
+      title: r.title, summary: (r.summary ?? "").slice(0, 250), source: r.source, category: r.category ?? undefined, kind: "artigo",
+      date: r.published_at ?? undefined, url: r.url ?? undefined, coletadaEm: r.ingested_at ?? undefined,
+    });
   }
   return hits;
 }
@@ -520,6 +528,13 @@ export async function fetchCerebroContext(
   /** Categoria do mercado (esports, sports, crypto...). Destrava a regra do
    *  confronto: sem ela, não há como saber se um artigo é da mesma área. */
   categoriaMercado?: string,
+  /**
+   * Quem chama em LOTE desliga o que gasta cota do site inteiro: a busca
+   * semântica (1 embedding por consulta, teto de 1000/dia no Gemini grátis,
+   * dividido com o backfill) e a expansão por IA. A régua de relevância é a
+   * mesma — só o alcance fica no full-text.
+   */
+  opcoes: { semantica?: boolean; expansaoPorIA?: boolean } = {},
 ): Promise<{ context: string; hits: CerebroHit[] }> {
   if (!SUPABASE_URL || !SUPABASE_KEY) return { context: "", hits: [] };
   const original = `${title} ${description ?? ""}`.trim();
@@ -541,7 +556,7 @@ export async function fetchCerebroContext(
     const confronto = entidadesDoConfronto(searchText);
 
     // Busca semântica em PARALELO com a cascata FTS (fallback gracioso: [] sem embeddings).
-    const semanticP = semanticCerebro(searchText);
+    const semanticP = opcoes.semantica === false ? Promise.resolve([] as CerebroHit[]) : semanticCerebro(searchText);
 
     // Cascata precisão→recall: AND de todos os termos; sem hit, OR só dos
     // termos distintivos (websearch); por fim, o termo mais forte (o maior).
@@ -601,7 +616,7 @@ export async function fetchCerebroContext(
       usedFallback = true;
     }
     // Miss total mesmo após tradução e OR: expande a consulta com a IA
-    if (hits.length === 0) {
+    if (hits.length === 0 && opcoes.expansaoPorIA !== false) {
       const expanded = await expandQueryTerms(searchText);
       if (expanded.length > 0) {
         hits = await queryCerebro(expanded.join(" or "), "wfts");

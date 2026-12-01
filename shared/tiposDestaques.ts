@@ -18,9 +18,16 @@ export interface MercadoEmDestaque {
   /** 0–1, a escala que o cliente usa. É a do desfecho líder. */
   prob: number;
   volume: number;
+  /** Quanto `prob` andou em 24h, na escala 0–1. Só vem quando a fileira é a do movimento. */
+  variacao24h?: number;
 }
 
 export interface Destaques {
+  /**
+   * Por que ESTES cards. A home escreve o título a partir daqui: "o que mais se
+   * mexeu" só quando a lista foi mesmo escolhida pelo movimento.
+   */
+  criterio: "movimento" | "volume";
   destaques: MercadoEmDestaque[];
   totais: { polymarket: number; kalshi: number };
 }

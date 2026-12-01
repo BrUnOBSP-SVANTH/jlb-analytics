@@ -74,9 +74,9 @@ const MARKET_FACTS = [
   { stat: "0,04%",     desc: "das contas capturaram mais de 70% de todos os lucros do mercado",
     source: "Análise de DeFi Oasis (1,7 mi de endereços)",
     url: "https://cryptonews.com/news/70-of-polymarket-traders-lost-money-as-top-0-04-captured-most-profits-research/" },
-  { stat: "R$ 19,5 bi", desc: "movimentados por mês via Pix para casas de apostas no Brasil",
-    source: "Comsefaz, Boletim Fiscal dos Estados (ago/2026)",
-    url: "https://agenciabrasil.ebc.com.br/economia/noticia/2026-08/familias-brasileiras-perderam-r-625-bilhoes-para-bets-em-2025" },
+  // "R$ 19,5 bi movimentados por mês em apostas" saiu em 01/12/2026: a MP 1.394
+  // (25/09/2026) proibiu a aposta de quota fixa e a publicidade dela, e o número
+  // no presente descrevia um mercado que deixou de existir.
   { stat: "fev/2026",  desc: "CVM aprovou a primeira operadora brasileira de mercados preditivos na B3",
     source: "CVM (2026)", url: undefined },
 ];

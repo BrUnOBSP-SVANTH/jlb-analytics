@@ -19,6 +19,8 @@ import { descreverPolymarket } from "../../shared/descreverMercado.ts";
 import { pctDoKalshi } from "../../shared/precoKalshi.ts";
 
 import type { Destaques, MercadoEmDestaque } from "../../shared/tiposDestaques.ts";
+import type { NoticiasDosMercados } from "../../shared/tiposNoticias.ts";
+import { lerNoticiasDosMercados } from "../lib/noticiasDosMercados.ts";
 
 export type { Destaques, MercadoEmDestaque };
 
@@ -29,6 +31,102 @@ interface PolyBruto {
   outcomes?: string;
   outcomePrices?: string; volume?: number; volume24hr?: number;
   endDate?: string; closed?: boolean; active?: boolean;
+  /** Variação em 24h do número que o card mostra (0–1). Ver lib/types.ts. */
+  dayPriceChange?: number;
+}
+
+/**
+ * "O QUE MAIS SE MEXEU" — a régua da fileira da home.
+ *
+ * O fundador voltou de dois meses fora (30/11/2026) e achou o site parado: a
+ * fileira escolhia por VOLUME, e os maiores mercados são gigantes que duram
+ * meses (eleição americana de 2028, eleição francesa). O preço mudava; o card
+ * parecia o mesmo de uma semana para outra.
+ *
+ * Os pisos foram MEDIDOS em 01/12/2026, nas mesmas páginas que o catálogo pede:
+ * com US$ 5 mil negociados no dia e preço entre 3% e 97%, 79 mercados andaram
+ * 3 pp ou mais e 31 andaram 5 pp ou mais — sobra para oito cards. Sem o piso de
+ * volume, o topo vira mercado de poucas centenas de dólares pulando 30 pp num
+ * negócio só.
+ */
+export const REGUA_DO_MOVIMENTO = {
+  pisoVolume24h: 5_000,
+  pisoVariacao: 0.02,
+  /** Com menos que isso, a fileira volta ao volume — e o título da home diz qual. */
+  minimoDeCards: 4,
+  /** Quem fecha em menos de 48h anda porque está CHEGANDO ao fim, não por notícia. */
+  horasMinimasAteFechar: 48,
+  /**
+   * Já quase decidido é resultado, não movimento. Na 1ª medição real (01/12) a
+   * fileira abria com "Daniel Jones — próximo time: Falcons, 97% (+89 pp)": a
+   * notícia do dia, mas um mercado que acabou.
+   */
+  faixaDeIncerteza: [0.05, 0.95],
+} as const;
+
+/**
+ * Partida AO VIVO não entra na fileira do movimento. Na mesma medição, metade
+ * dos cards eram jogos de tênis de torneio menor ("Chisinau 2: Kai Wehnelt vs
+ * Louis Wessels +16 pp"): o preço anda com o placar, não com notícia — e cotação
+ * de jogo mexendo na vitrine é exatamente a cara de casa de aposta, que a MP
+ * 1.394/2026 proibiu. Palavra inteira: "vs" dentro de outra palavra não conta.
+ */
+const CONFRONTO = /(?:^|[\s:(])vs\.?(?=\s)/i;
+export function ehConfronto(...titulos: Array<string | undefined>): boolean {
+  return titulos.some((t) => CONFRONTO.test(t ?? ""));
+}
+
+interface Candidato {
+  item: MercadoEmDestaque;
+  variacao?: number;
+  volume24h: number;
+  fim: number;
+  confronto: boolean;
+}
+
+/** Os cortes que valem para qualquer critério: sem preço, encerrado ou decidido não entra. */
+function candidatoDaVitrine(m: PolyBruto, agora: number): Candidato | null {
+  const id = String(m.id ?? "").trim();
+  const prob = parsePolyPrices(m.outcomePrices)[0];
+  if (!id || prob === undefined || !Number.isFinite(prob)) return null; // sem preço real não vai para a tela
+  // ⏰ O RELÓGIO, não só o preço. O corte por preço decidido não pega mercado
+  // que venceu empatado, e a vitrine é servida de DOIS caches empilhados (o
+  // catálogo por 90s + este por 60s): dá tempo de um mercado fechar enquanto
+  // está guardado. Aqui a data é conferida na hora de montar, contra o relógio
+  // de agora — prazo vencido não aparece na home nem por dois minutos.
+  if (m.closed === true || m.active === false) return null;
+  const fim = m.endDate ? new Date(m.endDate).getTime() : NaN;
+  if (Number.isFinite(fim) && fim <= agora) return null;
+  // Preço já DECIDIDO não é destaque. Na primeira medição (16/09) a fileira
+  // abria com "Detroit Tigers vs. Toronto Blue Jays — 100%": um jogo acabado,
+  // ocupando a vitrine de uma página que promete "o que o mundo está prevendo".
+  // É a mesma régua da lista de divergências (lib/aiForecasts.ts).
+  if (prob >= 0.97 || prob <= 0.03) return null;
+  // DAD-01/DAD-02: a PERGUNTA é o título, e a probabilidade vem com o nome do
+  // desfecho quando não é Sim/Não. Antes a home mostrava o título do evento e
+  // um número sozinho ("Brazil Presidential Election 61%").
+  const descricao = descreverPolymarket(m);
+  const ehSimNao = descricao.tipo === "sim-nao" || descricao.tipo === "escada-de-datas";
+  const probMostrada = ehSimNao ? prob : (descricao.lider?.prob ?? prob);
+  // A variação só vale se for do MESMO número que o card mostra. No evento de
+  // várias opções ela é a do líder do catálogo; se a descrição escolheu outro
+  // líder, "+14 pp" ao lado do número de outra pessoa seria mentira.
+  const variacao = typeof m.dayPriceChange === "number" && Number.isFinite(m.dayPriceChange)
+    && Math.abs(probMostrada - prob) < 0.005 ? m.dayPriceChange : undefined;
+  return {
+    item: {
+      id,
+      titulo: descricao.titulo || "Mercado preditivo",
+      subtitulo: descricao.subtitulo,
+      desfecho: ehSimNao ? undefined : descricao.lider?.rotulo,
+      prob: probMostrada,
+      volume: m.volume ?? m.volume24hr ?? 0,
+    },
+    variacao,
+    volume24h: m.volume24hr ?? 0,
+    fim,
+    confronto: ehConfronto(m.question, m.eventTitle, descricao.titulo),
+  };
 }
 
 /**
@@ -46,40 +144,25 @@ export function montarDestaques(
    *  home contaria o LIMITE PEDIDO como se fosse o que existe. */
   totalPoly = poly.length,
 ): Destaques {
-  const destaques: MercadoEmDestaque[] = [];
-  for (const m of poly) {
-    if (destaques.length >= n) break;
-    const id = String(m.id ?? "").trim();
-    const prob = parsePolyPrices(m.outcomePrices)[0];
-    if (!id || prob === undefined || !Number.isFinite(prob)) continue; // sem preço real não vai para a tela
-    // ⏰ O RELÓGIO, não só o preço. O corte por preço decidido não pega mercado
-    // que venceu empatado, e a vitrine é servida de DOIS caches empilhados (o
-    // catálogo por 90s + este por 60s): dá tempo de um mercado fechar enquanto
-    // está guardado. Aqui a data é conferida na hora de montar, contra o relógio
-    // de agora — prazo vencido não aparece na home nem por dois minutos.
-    if (m.closed === true || m.active === false) continue;
-    const fim = m.endDate ? new Date(m.endDate).getTime() : NaN;
-    if (Number.isFinite(fim) && fim <= agora) continue;
-    // Preço já DECIDIDO não é destaque. Na primeira medição (16/09) a fileira
-    // abria com "Detroit Tigers vs. Toronto Blue Jays — 100%": um jogo acabado,
-    // ocupando a vitrine de uma página que promete "o que o mundo está prevendo".
-    // É a mesma régua da lista de divergências (lib/aiForecasts.ts).
-    if (prob >= 0.97 || prob <= 0.03) continue;
-    // DAD-01/DAD-02: a PERGUNTA é o título, e a probabilidade vem com o nome do
-    // desfecho quando não é Sim/Não. Antes a home mostrava o título do evento e
-    // um número sozinho ("Brazil Presidential Election 61%").
-    const descricao = descreverPolymarket(m);
-    const ehSimNao = descricao.tipo === "sim-nao" || descricao.tipo === "escada-de-datas";
-    destaques.push({
-      id,
-      titulo: descricao.titulo || "Mercado preditivo",
-      subtitulo: descricao.subtitulo,
-      desfecho: ehSimNao ? undefined : descricao.lider?.rotulo,
-      prob: ehSimNao ? prob : (descricao.lider?.prob ?? prob),
-      volume: m.volume ?? m.volume24hr ?? 0,
-    });
+  const totais = { polymarket: totalPoly, kalshi: totalKalshi };
+  const candidatos = poly.map((m) => candidatoDaVitrine(m, agora)).filter((c): c is Candidato => c !== null);
+
+  const R = REGUA_DO_MOVIMENTO;
+  const mexeram = candidatos
+    .filter((c) => c.variacao !== undefined && Math.abs(c.variacao) >= R.pisoVariacao
+      && c.volume24h >= R.pisoVolume24h
+      && !c.confronto
+      && c.item.prob > R.faixaDeIncerteza[0] && c.item.prob < R.faixaDeIncerteza[1]
+      && (!Number.isFinite(c.fim) || c.fim - agora >= R.horasMinimasAteFechar * 3_600_000))
+    .sort((a, b) => Math.abs(b.variacao ?? 0) - Math.abs(a.variacao ?? 0))
+    .slice(0, n);
+  if (mexeram.length >= R.minimoDeCards) {
+    return { criterio: "movimento", destaques: mexeram.map((c) => ({ ...c.item, variacao24h: c.variacao })), totais };
   }
-  return { destaques, totais: { polymarket: totalPoly, kalshi: totalKalshi } };
+  // Dia parado (ou fonte sem o campo): a fileira volta à ordem do catálogo, e a
+  // home troca o título — chamar de "o que mais se mexeu" uma lista por volume
+  // seria escolher o título pela vontade, não pelo dado.
+  return { criterio: "volume", destaques: candidatos.slice(0, n).map((c) => c.item), totais };
 }
 
 /**
@@ -99,6 +182,19 @@ export function ttlDaVitrine(fechamentos: Array<string | undefined>, agora = Dat
 }
 
 const CHAVE = "home:destaques";
+
+/**
+ * GET /api/mercados/noticias — a lista que a tarefa de fundo deixou pronta
+ * (lib/noticiasDosMercados.ts). Ler é uma consulta ao banco; o cache curto só
+ * evita repetir a mesma leitura numa rajada de visitas.
+ */
+router.get("/noticias", async (_req, res) => {
+  const pronto = getCache<NoticiasDosMercados>("home:noticias");
+  if (pronto) return res.json(pronto);
+  const corpo = await lerNoticiasDosMercados();
+  setCache("home:noticias", corpo, 300);
+  res.json(corpo);
+});
 
 router.get("/destaques", async (req, res) => {
   const pronto = getCache<Destaques>(CHAVE);
