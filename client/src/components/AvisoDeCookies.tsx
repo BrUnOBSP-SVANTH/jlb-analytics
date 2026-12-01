@@ -18,15 +18,23 @@
  *
  * · NÃO TEM X DE FECHAR. Fechar sem escolher deixaria a pessoa achando que
  *   decidiu quando não decidiu. As duas saídas são decisões.
+ *
+ * · A ESCOLHA VOLTA QUANDO A PESSOA QUISER (30/11/2026). O mesmo componente
+ *   escuta o pedido de "Preferências de cookies" — do rodapé, da Política, ou do
+ *   "Escolher" daqui — e abre a central (PreferenciasDeCookies), carregada só
+ *   nessa hora.
  */
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useFolgaInferior } from "@/hooks/useFolgaInferior";
 import { Link } from "wouter";
-import { jaEscolheu, definirConsentimento } from "@/lib/cookies";
-import MarcaProbabilidade from "@/components/MarcaProbabilidade";
+import { jaEscolheu, definirConsentimento, EVENTO_PREFERENCIAS, VERSAO_DO_AVISO } from "@/lib/cookies";
+import { track } from "@/lib/analytics";
+
+const PreferenciasDeCookies = lazy(() => import("./PreferenciasDeCookies"));
 
 export default function AvisoDeCookies() {
   const [aberto, setAberto] = useState(false);
+  const [preferencias, setPreferencias] = useState(false);
 
   useEffect(() => {
     // Só depois de montar: no primeiro quadro o localStorage ainda não foi lido
@@ -34,66 +42,85 @@ export default function AvisoDeCookies() {
     if (!jaEscolheu()) setAberto(true);
   }, []);
 
+  useEffect(() => {
+    const abrir = () => setPreferencias(true);
+    window.addEventListener(EVENTO_PREFERENCIAS, abrir);
+    return () => window.removeEventListener(EVENTO_PREFERENCIAS, abrir);
+  }, []);
+
   const painel = useRef<HTMLDivElement>(null);
   // Publica a altura do aviso para o botão do chat ficar acima dele.
-  useFolgaInferior("aviso-cookies", painel, aberto);
-
-  if (!aberto) return null;
+  useFolgaInferior("aviso-cookies", painel, aberto && !preferencias);
 
   function escolher(opcao: "completo" | "essencial") {
     definirConsentimento(opcao);
+    // A prova do aceite (LGPD, art. 8º, § 2º). Só existe depois do aceite: quem
+    // recusa não gera evento nenhum.
+    if (opcao === "completo") track("consentimento", { versao: VERSAO_DO_AVISO, origem: "aviso" });
     setAberto(false);
   }
 
+  function fecharPreferencias() {
+    setPreferencias(false);
+    // Quem salvou lá dentro já escolheu: a faixa não precisa voltar.
+    if (jaEscolheu()) setAberto(false);
+  }
+
   return (
-    <div
-      ref={painel}
-      role="dialog"
-      aria-label="Escolha sobre medição de uso"
-      className="fixed bottom-0 left-0 right-0 z-50 border-t border-border/40 bg-background/95 backdrop-blur-xl"
-    >
-      <div className="container py-4 flex flex-col lg:flex-row lg:items-center gap-4">
-        <MarcaProbabilidade className="text-primary shrink-0 hidden lg:block" size={26} />
+    <>
+      {preferencias && (
+        <Suspense fallback={null}>
+          <PreferenciasDeCookies onFechar={fecharPreferencias} />
+        </Suspense>
+      )}
 
-        {/* LEG-03: eram cinco linhas fixas no rodapé, cobrindo conteúdo em todas
-            as rotas até a pessoa escolher. O tom é um diferencial e fica; o
-            tamanho não precisava ser. Duas linhas dizem a mesma coisa, e o resto
-            mora na lista completa — que já existe e é boa. */}
-        {/* ⚠️ MEDIDA DE LINHA (Auditoria 21/09, UXP-07). Sem limite, em 1440px
-            este parágrafo abria para 908px — cerca de 151 caracteres por linha,
-            quando o confortável para leitura fica perto de 65. E não é um texto
-            qualquer: é o aviso de consentimento, a primeira coisa que um
-            visitante novo lê, e o único lugar onde explicamos o que guardamos
-            do aparelho dele. Texto que ninguém termina de ler é consentimento
-            que ninguém deu de verdade.
-            `max-w-prose` em vez de largura fixa: acompanha o tamanho da fonte. */}
-        <p className="text-xs text-muted-foreground leading-relaxed flex-1 max-w-prose">
-          <strong className="text-foreground">Guardamos algumas coisas no seu aparelho.</strong>{" "}
-          O essencial (sessão, tema, suas previsões) não dá para desligar. Opcional: um{" "}
-          <strong className="text-foreground/80">identificador aleatório</strong>, sem nome, e-mail
-          ou IP, só para contar quantas pessoas usaram cada tela.{" "}
-          <Link href="/privacidade">
-            <span className="text-gold hover:underline">Ver a lista completa</span>
-          </Link>.
-        </p>
+      {aberto && !preferencias && (
+        <div
+          ref={painel}
+          role="region"
+          aria-label="Aviso de cookies"
+          // Fundo sólido e sombra para cima: no celular a faixa fica sobre o
+          // conteúdo, e o desfoque antigo deixava o texto de baixo vazar por trás.
+          className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background shadow-[0_-10px_30px_-15px_rgb(0_0_0/0.45)]"
+        >
+          <div className="container py-3 sm:py-4 flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-6">
+            {/* ⚠️ MEDIDA DE LINHA (Auditoria 21/09, UXP-07): `max-w-prose` segura o
+                texto perto de 75 caracteres no monitor largo. No celular, a frase
+                é curta de propósito: é a primeira coisa que um visitante novo lê. */}
+            <p className="text-[13px] sm:text-sm text-muted-foreground leading-snug flex-1 max-w-prose">
+              <strong className="text-foreground">Cookies:</strong> o essencial (login, tema, suas previsões) fica
+              sempre. Com a sua permissão, também um{" "}
+              <strong className="text-foreground/90">identificador aleatório</strong>, sem nome, e-mail ou IP, para contar
+              quantas pessoas usam cada tela.{" "}
+              <button type="button" onClick={() => setPreferencias(true)}
+                className="text-gold underline underline-offset-2 decoration-gold/50 hover:decoration-gold">
+                Escolher
+              </button>
+              {" · "}
+              <Link href="/privacidade#cookies">
+                <span className="text-gold underline underline-offset-2 decoration-gold/50 hover:decoration-gold">Ver a lista completa</span>
+              </Link>
+            </p>
 
-        {/* Os dois botões com o MESMO peso visual: a recusa não pode custar mais
-            que o aceite, senão vira escolha só no nome. */}
-        <div className="flex gap-2 shrink-0">
-          <button
-            onClick={() => escolher("essencial")}
-            className="flex-1 lg:flex-none px-4 py-2.5 rounded-lg text-xs font-semibold border border-border/60 text-foreground hover:bg-secondary/40 transition-colors"
-          >
-            Só o essencial
-          </button>
-          <button
-            onClick={() => escolher("completo")}
-            className="flex-1 lg:flex-none px-4 py-2.5 rounded-lg text-xs font-semibold border border-border/60 text-foreground hover:bg-secondary/40 transition-colors"
-          >
-            Aceitar a medição
-          </button>
+            {/* Os dois botões com o MESMO peso visual: a recusa não pode custar mais
+                que o aceite, senão vira escolha só no nome. */}
+            <div className="flex gap-2 shrink-0">
+              <button
+                onClick={() => escolher("essencial")}
+                className="flex-1 lg:flex-none px-4 py-3 lg:py-2.5 rounded-xl text-sm font-semibold border border-border text-foreground hover:bg-secondary/40 transition-colors"
+              >
+                Só o essencial
+              </button>
+              <button
+                onClick={() => escolher("completo")}
+                className="flex-1 lg:flex-none px-4 py-3 lg:py-2.5 rounded-xl text-sm font-semibold border border-border text-foreground hover:bg-secondary/40 transition-colors"
+              >
+                Aceitar a medição
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+      )}
+    </>
   );
 }

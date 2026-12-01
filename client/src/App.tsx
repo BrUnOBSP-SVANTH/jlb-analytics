@@ -137,11 +137,27 @@ function PWAInstallBanner() {
 }
 
 /** SPA não reseta o scroll sozinha — sem isto, navegar pelo footer deixava o
- *  usuário no meio da página seguinte. Hash (#ancora) é respeitado. */
+ *  usuário no meio da página seguinte.
+ *
+ *  Com âncora (#denuncias, #cookies), "respeitar o hash" não bastava: a página de
+ *  destino é carregada sob demanda, a seção ainda não existe no quadro da
+ *  navegação, e o navegador não rola sozinho numa troca de rota da SPA. O link
+ *  do rodapé para o canal de denúncias deixava a pessoa onde estava. Agora
+ *  procura a âncora por alguns quadros, até a página aparecer. */
 function ScrollToTop() {
   const [location] = useLocation();
   useLayoutEffect(() => {
-    if (!window.location.hash) window.scrollTo(0, 0);
+    const hash = window.location.hash;
+    if (!hash) { window.scrollTo(0, 0); return; }
+    let quadro = 0;
+    let tentativas = 0;
+    const procurar = () => {
+      const alvo = document.getElementById(decodeURIComponent(hash.slice(1)));
+      if (alvo) { alvo.scrollIntoView({ block: "start" }); return; }
+      if (++tentativas < 120) quadro = requestAnimationFrame(procurar);
+    };
+    procurar();
+    return () => cancelAnimationFrame(quadro);
   }, [location]);
   return null;
 }

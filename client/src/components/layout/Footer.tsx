@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { NIVEIS, rotuloDoNivel } from "@shared/niveis";
 import { abrirTutorial } from "@/lib/tutorial";
+import { abrirPreferenciasDeCookies } from "@/lib/cookies";
 
 /** O e-mail que existe de verdade — o mesmo da Política de Privacidade. */
 const EMAIL_CONTATO = "contato.jlbanalytics@gmail.com";
@@ -53,8 +54,11 @@ export function Footer() {
             um salto de nível em TODAS as rotas do site, porque o rodapé é
             global. O nível de título vem da hierarquia do conteúdo; o tamanho
             vem do CSS, que não mudou. */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8 mb-8">
-          <div>
+        {/* DUAS colunas já no celular (30/11/2026): em uma só, o rodapé ocupava
+            quase duas telas de 360px — cinco listas empilhadas depois de a pessoa
+            já ter chegado ao fim da página. */}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-x-6 gap-y-8 mb-8">
+          <div className="col-span-2 lg:col-span-1">
             <div className="flex items-center gap-2 mb-4">
               <div className="w-6 h-6 rounded-md bg-gold/12 border border-gold/25 flex items-center justify-center overflow-hidden">
                 <svg viewBox="0 0 32 32" className="w-full h-full text-gold" aria-hidden="true">
@@ -132,7 +136,8 @@ export function Footer() {
           {/* LEG-04: o rodapé tinha quatro colunas de navegação, disclaimers e
               copyright — e nenhum e-mail, formulário ou rede social. A página
               /imprensa é boa e não tinha porta de entrada nenhuma. */}
-          <div>
+          {/* Duas colunas no celular: o e-mail não cabe em meia largura de 360px. */}
+          <div className="col-span-2 lg:col-span-1">
             <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Contato</h2>
             <div className="space-y-1.5">
               <a href={`mailto:${EMAIL_CONTATO}`}
@@ -152,16 +157,30 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="border-t border-border/30 pt-6 space-y-2">
-          <p className="text-xs text-muted-foreground text-center leading-relaxed max-w-prose">
-            Caráter educacional — não constitui recomendação de investimento ou aposta.
-            Dados de mercado via APIs públicas e podem apresentar atraso.
+        <div className="border-t border-border/30 pt-6 space-y-3">
+          {/* MP 1.394/2026: a publicidade de apostas de quota fixa é proibida no
+              Brasil, inclusive o conteúdo que "facilite o acesso" a elas. O
+              rodapé diz o que o site é e o que não é em toda página — e o 18+
+              continua, porque o assunto não é para menores. */}
+          <p className="text-xs text-muted-foreground text-center leading-relaxed max-w-prose mx-auto">
+            Conteúdo educativo, para maiores de 18 anos. Não oferecemos, intermediamos nem recomendamos apostas ou
+            investimentos. Dados de mercado vêm de fontes públicas e podem ter atraso.
           </p>
-          <div className="flex items-center justify-center gap-4 text-xs">
+          {/* Os quatro destinos legais, sempre à mão. "Preferências de cookies" é
+              um botão, não um link: abre a central aqui mesmo — mudar de ideia não
+              pode exigir limpar o navegador (Guia de Cookies da ANPD). O canal de
+              denúncias é exigido de todo provedor de aplicação pelo Decreto
+              12.975/2026 (art. 16-A, II). */}
+          <nav aria-label="Informações legais"
+            className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs">
             <Link href="/termos"><span className="text-muted-foreground hover:text-foreground transition-colors">Termos de Uso</span></Link>
-            <span className="text-border/40">·</span>
             <Link href="/privacidade"><span className="text-muted-foreground hover:text-foreground transition-colors">Política de Privacidade</span></Link>
-          </div>
+            <button type="button" onClick={() => abrirPreferenciasDeCookies()}
+              className="text-muted-foreground hover:text-foreground transition-colors underline-offset-2 hover:underline">
+              Preferências de cookies
+            </button>
+            <Link href="/termos#denuncias"><span className="text-muted-foreground hover:text-foreground transition-colors">Canal de denúncias</span></Link>
+          </nav>
           {/* LEG-02: falta a identificação do controlador (razão social e CNPJ).
               A Política de Privacidade cita ANPD e encarregado sem dizer quem é o
               controlador. Isso depende de dado que só o fundador tem — o lugar

@@ -89,6 +89,12 @@ describe("o cadastro não passa sem aceite", () => {
     expect(bloco).toMatch(/burlar/i);
     expect(bloco).toMatch(/educação e análise/i);
   });
+
+  it("quem cria conta declara ter 18 anos — os Termos exigem, o cadastro pergunta", () => {
+    const bloco = login.slice(login.indexOf('type="checkbox"'), login.indexOf('type="checkbox"') + 1400);
+    expect(bloco).toMatch(/18 anos ou mais/);
+    expect(termos).toMatch(/18 anos ou mais/);
+  });
 });
 
 describe("o aceite é gravado, e no momento certo", () => {

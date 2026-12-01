@@ -48,6 +48,10 @@ export const EVENTOS = [
   // alguma pergunta está mal escrita (todo mundo errando a mesma) em vez de a
   // matéria ser difícil.
   "checagem_nivel",
+  // O registro do aceite da medição: `meta.versao` diz qual texto a pessoa viu.
+  // A LGPD (art. 8º, § 2º) põe no controlador o ônus de provar o consentimento,
+  // e só sai depois do aceite — quem recusa não gera evento nenhum.
+  "consentimento",
 ] as const;
 
 export type Evento = (typeof EVENTOS)[number];

@@ -272,8 +272,11 @@ export default function Login() {
                   required
                   className="mt-0.5 w-4 h-4 shrink-0 accent-primary cursor-pointer"
                 />
-                <span className="text-[11px] text-muted-foreground leading-relaxed">
-                  Li e aceito os{" "}
+                {/* A idade entra na MESMA caixa, de propósito: os Termos sempre
+                    exigiram 18+, mas o cadastro nunca perguntava. Uma caixa a
+                    mais seria um clique a mais no funil; uma frase a mais, não. */}
+                <span className="text-xs text-muted-foreground leading-relaxed">
+                  <strong className="text-foreground/80">Tenho 18 anos ou mais</strong>, li e aceito os{" "}
                   <Link href="/termos"><span className="text-gold hover:underline">Termos de Uso</span></Link>{" "}
                   e a{" "}
                   <Link href="/privacidade"><span className="text-gold hover:underline">Política de Privacidade</span></Link>.

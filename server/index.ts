@@ -37,6 +37,7 @@ import { resolveUserPredictions } from "./lib/userPredictions.ts";
 import { resolvePaperBets } from "./lib/paperBets.ts";
 import { runDailyEmbedBackfill } from "./lib/cerebroEmbeddings.ts";
 import { limparArtigosAntigos } from "./lib/cerebroLimpeza.ts";
+import { aplicarRetencao } from "./lib/retencao.ts";
 import stripeRouter   from "./routes/stripe.ts";
 import manifoldRouter from "./routes/manifold.ts";
 import snapshotsRouter from "./routes/snapshots.ts";
@@ -162,6 +163,7 @@ export const INTERVALO_DA_TAREFA: Record<string, number> = {
   "embeddings-backfill": 24 * 60 * 60_000,
   "esportes":            12 * 60 * 60_000,
   "traducao-catalogo":    6 * 60 * 60_000,
+  "retencao-dados":      24 * 60 * 60_000,
 };
 
 /** Roda a tarefa só se ela não rodou dentro do próprio intervalo. */
@@ -517,7 +519,12 @@ async function startServer() {
   app.use(express.static(staticPath, {
     setHeaders: (res, filePath) => {
       const f = filePath.replace(/\\/g, "/");
-      if (f.includes("/assets/")) {
+      // Vídeo e capa de ajuda pedidos COM versão (`?v=` = hash do arquivo, ver
+      // scripts/indiceDoTutorial.mjs): o endereço muda quando o arquivo muda,
+      // então podem ficar guardados um ano, como os /assets. Com 1 h, a capa de
+      // 78 KB da home era baixada de novo a cada visita (Lighthouse, 30/11/2026).
+      const versionado = f.includes("/tutorial/") && typeof (res as unknown as { req?: { query?: Record<string, unknown> } }).req?.query?.v === "string";
+      if (f.includes("/assets/") || versionado) {
         res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
       } else if (f.endsWith("index.html") || f.endsWith("sw.js")) {
         res.setHeader("Cache-Control", "no-cache");
@@ -806,6 +813,11 @@ async function startServer() {
     setTimeout(() => { void agendar("cerebro-limpeza", () => limparArtigosAntigos({ aplicar: true })); }, 5 * 60_000);
     setInterval(() => { void agendar("cerebro-limpeza", () => limparArtigosAntigos({ aplicar: true })); }, 24 * 60 * 60_000);
     log.info("   Cerebro: descarte de notícia antiga, 1×/dia ✅");
+
+    // Os prazos de retenção que a Política de Privacidade promete (lib/retencao.ts).
+    setTimeout(() => { void agendar("retencao-dados", () => aplicarRetencao()); }, 7 * 60_000);
+    setInterval(() => { void agendar("retencao-dados", () => aplicarRetencao()); }, 24 * 60 * 60_000);
+    log.info("   Retenção: apaga o que passou do prazo da Política, 1×/dia ✅");
 
     // Snapshots de mercado: primeira coleta 2min após o boot, depois 1× por dia
     setTimeout(() => { void agendar("snapshots", () => runMarketSnapshots()); }, 2 * 60_000);

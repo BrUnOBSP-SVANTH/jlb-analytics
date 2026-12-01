@@ -60,9 +60,29 @@ describe("o aviso oferece escolha de verdade", () => {
   it("recusar custa o mesmo que aceitar", () => {
     // O padrão da internet é esconder a recusa atrás de dois cliques ou de um
     // cinza apagado. Se recusar é mais difícil que aceitar, não é escolha.
-    const botoes = aviso.match(/className="flex-1 lg:flex-none px-4 py-2\.5 rounded-lg text-xs font-semibold border[^"]*"/g) ?? [];
+    const botoes = aviso.match(/className="flex-1 lg:flex-none [^"]*"/g) ?? [];
     expect(botoes.length).toBe(2);
     expect(botoes[0]).toBe(botoes[1]);   // mesmo peso visual, literalmente
+    // E nenhum dos dois é o "botão colorido" ao lado de um apagado.
+    expect(botoes[0]).not.toMatch(/bg-primary|bg-gold/);
+  });
+
+  it("mudar de ideia não exige limpar o navegador", () => {
+    // Guia de Cookies da ANPD: revogar tem que ser tão fácil quanto consentir.
+    // O rodapé abre a central de qualquer página.
+    const rodape = readFileSync(join(SRC, "components", "layout", "Footer.tsx"), "utf-8");
+    expect(rodape).toMatch(/abrirPreferenciasDeCookies\(\)/);
+    expect(aviso).toMatch(/EVENTO_PREFERENCIAS/);
+    expect(privacidade).not.toMatch(/basta limpar os dados deste site/);
+  });
+
+  it("a central nasce com a medição DESLIGADA para quem não escolheu", () => {
+    const central = readFileSync(join(SRC, "components", "PreferenciasDeCookies.tsx"), "utf-8");
+    expect(central).toMatch(/useState\(\(\) => consentimento\(\) === "completo"\)/);
+  });
+
+  it("aceitar deixa registro com a versão do texto; recusar não gera evento", () => {
+    expect(aviso).toMatch(/if \(opcao === "completo"\) track\("consentimento", \{ versao: VERSAO_DO_AVISO/);
   });
 
   it("não tem X de fechar — as duas saídas são decisões", () => {
@@ -83,10 +103,13 @@ describe("o aviso oferece escolha de verdade", () => {
 describe("a política descreve o que o site REALMENTE guarda", () => {
   it("lista as chaves de verdade, não uma frase genérica", () => {
     // Política que não bate com o código é pior que política nenhuma: promete
-    // uma coisa e o site faz outra.
+    // uma coisa e o site faz outra. A lista mora em armazenamentoDeclarado.ts, e
+    // a página a desenha inteira — o teste ao lado dela confere contra o código.
+    const lista = readFileSync(join(SRC, "lib", "armazenamentoDeclarado.ts"), "utf-8");
     for (const chave of ["jlb-theme", "jlb_anon_id", "jlb_aceite_pendente"]) {
-      expect(privacidade).toContain(chave);
+      expect(lista).toContain(chave);
     }
+    expect(privacidade).toMatch(/ARMAZENAMENTO\.filter/);
   });
 
   it("separa o essencial do opcional", () => {

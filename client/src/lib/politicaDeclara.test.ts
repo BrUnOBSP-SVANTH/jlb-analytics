@@ -75,13 +75,46 @@ describe("PRV-01 — o que o site guarda está descrito", () => {
   });
 });
 
+describe("2.0 — o que a LGPD e a ANPD pedem que o texto diga", () => {
+  it("não chama ninguém de encarregado sem dizer quem é", () => {
+    // Resolução CD/ANPD nº 18/2024: quem indica encarregado divulga a identidade.
+    // Como agente de pequeno porte, o site mantém o CANAL — e diz isso.
+    // Sem comentários: o cabeçalho do arquivo CITA o texto antigo para explicar a
+    // troca, e a asserção negativa leria o comentário (memória: guardas provados).
+    const p = politica().replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    expect(p).not.toMatch(/encarregado \(DPO\)/i);
+    expect(p).toMatch(/pequeno porte/);
+  });
+
+  it("cada uso diz a sua base legal", () => {
+    const p = politica();
+    for (const base of ["Execução do contrato", "Consentimento", "Legítimo interesse"]) expect(p).toContain(base);
+  });
+
+  it("diz os prazos de resposta, o de incidente e onde reclamar", () => {
+    const p = politica();
+    expect(p).toMatch(/15 dias/);
+    expect(p).toMatch(/3 dias úteis/);
+    expect(p).toMatch(/gov\.br\/anpd/);
+  });
+
+  it("explica a transferência internacional com destino, fundamento e direitos", () => {
+    // Resolução CD/ANPD nº 19/2024, art. 17, § 2º.
+    const p = politica();
+    expect(p).toMatch(/Estados Unidos/);
+    expect(p).toMatch(/art\. 33, IX/);
+  });
+});
+
 describe("PRV-01 — mudou o texto, mudou a versão", () => {
   it("a versão e a data da política andam juntas", () => {
     // Registrar "aceitou" sem saber O QUE foi aceito não prova nada depois que
     // o texto muda.
     const p = politica();
-    expect(p).toMatch(/const VERSAO = "1\.1"/);
-    expect(p).toMatch(/const UPDATED = "24 de setembro de 2026"/);
+    expect(p).toMatch(/const VERSAO = "2\.0"/);
+    expect(p).toMatch(/const UPDATED = "30 de novembro de 2026"/);
+    // E o histórico na página registra a versão nova com a mesma data.
+    expect(p).toMatch(/2\.0 — 30\/11\/2026/);
   });
 
   it("os Termos citam a mesma cadeia de IA que a política", () => {

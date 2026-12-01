@@ -387,7 +387,11 @@ describe("medida de linha no desktop largo", () => {
    */
   it("🔴 o aviso de consentimento tem largura de leitura", () => {
     const fonte = readFileSync(join(SRC, "components/AvisoDeCookies.tsx"), "utf-8");
-    const paragrafo = fonte.slice(fonte.indexOf("Guardamos algumas coisas") - 400, fonte.indexOf("Guardamos algumas coisas"));
+    // Âncora no começo do texto do aviso (reescrito em 30/11/2026). Se ela sumir,
+    // o teste falha alto em vez de comparar um pedaço qualquer do arquivo.
+    const ancora = fonte.indexOf("Cookies:</strong>");
+    expect(ancora).toBeGreaterThan(0);
+    const paragrafo = fonte.slice(Math.max(0, ancora - 400), ancora);
     expect(paragrafo).toMatch(/max-w-prose/);
   });
 
