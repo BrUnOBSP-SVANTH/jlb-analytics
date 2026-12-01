@@ -102,7 +102,10 @@ export async function gravarAnalise(dados: {
     // primária por dedução e, quando a tabela tem outra coluna única, devolve
     // 23505 em silêncio — foi o INF-02 da auditoria de 21/09, que deixou a
     // segunda síntese do Cérebro de cada dia falhando sem ninguém ver.
-    await fetch(`${SUPABASE_URL}/rest/v1/analises_mercado?on_conflict=chave`, {
+    // A resposta é conferida: em 01/12/2026 a tabela estava VAZIA dois meses
+    // depois de criada, e não havia como saber se nenhuma análise chegou a ser
+    // feita ou se o banco recusou todas — o `fetch` não lança em 4xx.
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/analises_mercado?on_conflict=chave`, {
       method: "POST",
       headers: supaWriteHeaders(),
       body: JSON.stringify([{
@@ -117,6 +120,7 @@ export async function gravarAnalise(dados: {
       }]),
       signal: AbortSignal.timeout(TEMPO_LIMITE),
     });
+    if (!r.ok) log.warn("analise", `o banco recusou a análise de ${dados.marketId}: HTTP ${r.status} ${(await r.text().catch(() => "")).slice(0, 160)}`);
   } catch (e) {
     log.warn("analise", `não consegui guardar a análise de ${dados.marketId}: ${String(e)}`);
   }
