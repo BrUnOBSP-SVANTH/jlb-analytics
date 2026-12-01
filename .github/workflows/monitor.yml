@@ -1,0 +1,33 @@
+name: Monitor do site
+
+# Confere de 6 em 6 horas se as atualizações automáticas estão em dia
+# (scripts/monitor-do-site.mjs). Quando algo atrasa ou o site cai, esta execução
+# FALHA — e o GitHub manda e-mail ao dono do repositório. Sem chave nova: lê só
+# o /api/health/data público.
+#
+# Nasceu do buraco de 24/09 a 30/11/2026: as tarefas rodaram na metade da
+# frequência por dois meses e nada avisou ninguém. De 6 em 6 horas, e não de
+# hora em hora, porque um problema que dura dias não pode virar 24 e-mails por
+# dia — aviso demais ensina a ignorar aviso.
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"   # 00:17, 06:17, 12:17 e 18:17 UTC (21:17, 03:17, 09:17 e 15:17 em Brasília)
+  workflow_dispatch: {}       # disparo manual pela aba Actions
+
+permissions:
+  contents: read
+
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Conferir a saúde do site publicado
+        run: node scripts/monitor-do-site.mjs
+        env:
+          JLB_URL: https://jlbanalytics.com
