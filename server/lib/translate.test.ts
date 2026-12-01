@@ -1,8 +1,26 @@
 import { describe, it, expect } from "vitest";
 import {
   ehTraducaoConfiavel, ehTraducaoUtil, numerosPreservados,
-  normalizarPtBr, montarPromptDeTraducao, interpretarRespostaDaIA, hashDoTexto,
+  normalizarPtBr, montarPromptDeTraducao, interpretarRespostaDaIA, hashDoTexto, temGagueira,
 } from "./translate.ts";
+
+describe("tradução com palavra recomeçada não vira título", () => {
+  it("o caso real de 30/11/2026 é recusado", () => {
+    const original = "Democratic Presidential Nominee 2028";
+    const ruim = "Ind indicado do Partido Democrata para Presidente em 2028";
+    expect(temGagueira(ruim)).toBe(true);
+    expect(ehTraducaoConfiavel(original, ruim)).toBe(false);
+    expect(ehTraducaoConfiavel(original, "Indicado do Partido Democrata para Presidente em 2028")).toBe(true);
+    // No meio da frase, logo depois de outra palavra curta, também.
+    expect(temGagueira("Quem será o can candidato do partido?")).toBe(true);
+  });
+
+  it("palavra curta de verdade seguida de outra parecida é português normal", () => {
+    expect(temGagueira("Acordo com comissão até 31 de dezembro?")).toBe(false);
+    expect(temGagueira("Vaga para Paraguai na Copa de 2030?")).toBe(false);
+    expect(temGagueira("Fed: decisão de dezembro")).toBe(false);
+  });
+});
 
 // Os títulos abaixo são os que a auditoria de 21/09 fotografou na tela, com a
 // tradução errada que o endpoint gtx devolveu. Cada teste prende uma regra.

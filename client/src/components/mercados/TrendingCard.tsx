@@ -15,7 +15,7 @@ import { addToWatchlist, removeFromWatchlist, isWatched } from "@/lib/watchlist"
 import { useLivePrice } from "@/lib/livePrices";
 import { traduzir, pareceEmPortugues } from "@/lib/traducao";
 import { type TrendingItem, CATEGORY_LABELS } from "@/lib/trending";
-import { verNaPlataforma, volumeNaMoeda } from "@shared/plataforma";
+import { linkExternoPermitido, nomeDaPlataforma, verNaPlataforma, volumeNaMoeda } from "@shared/plataforma";
 import {
   ProbSparkline, MarketBadge, SentimentBadge, SourceBadge, ProbHero, ProbBar, MultiOutcomePills, TituloDeMercado,
 } from "@/components/mercados/cards";
@@ -297,11 +297,16 @@ function TrendingCardBase({ item, onCompare, inCompare, indice = 0 }: {
 
         {/* ── Rodapé ── */}
         <div className="mt-3 pt-3 border-t border-border/20 flex items-center justify-between gap-2">
-          <a href={item.externalUrl} target="_blank" rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs text-primary/70 hover:text-primary transition-colors">
-            <ExternalLink className="w-3 h-3" />
-            {verNaPlataforma(item.source)}
-          </a>
+          {/* Plataforma de aposta não vira link (MP 1.394/2026) — shared/plataforma.ts. */}
+          {linkExternoPermitido(item.externalUrl) ? (
+            <a href={linkExternoPermitido(item.externalUrl)} target="_blank" rel="noopener noreferrer nofollow"
+              className="inline-flex items-center gap-1.5 text-xs text-primary/70 hover:text-primary transition-colors">
+              <ExternalLink className="w-3 h-3" aria-hidden="true" />
+              {verNaPlataforma(item.source)}
+            </a>
+          ) : (
+            <span className="text-xs text-muted-foreground">Fonte: {nomeDaPlataforma(item.source) ?? "plataforma externa"}</span>
+          )}
           <div className="flex items-center gap-1">
             {onCompare && (
               <button

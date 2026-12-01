@@ -13,6 +13,7 @@ import { awardPoints } from "@/lib/userProgress";
 import { track } from "@/lib/analytics";
 import { num, prazoEmPalavras } from "@shared/formato";
 import { HOME_KALSHI, urlDoEventoKalshi } from "@shared/linksDeMercado";
+import { linkExternoPermitido } from "@shared/plataforma";
 
 export function KalshiCard({ market }: { market: KalshiMarket }) {
   const [translation, setTranslation] = useState<string | null>(null);
@@ -164,15 +165,18 @@ export function KalshiCard({ market }: { market: KalshiMarket }) {
             <span className="text-[11px]">OI: <span className="font-mono text-foreground/80">{market.openInterest.toLocaleString("pt-BR")}</span></span>
           )}
         </div>
-        <a
-          href={urlDoEventoKalshi(market.seriesTicker, market.eventTicker) ?? HOME_KALSHI}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="p-1 text-muted-foreground hover:text-gold transition-colors"
-          aria-label="Abrir na Kalshi"
-        >
-          <ExternalLink className="w-3.5 h-3.5" />
-        </a>
+        {/* Plataforma de aposta não vira link (MP 1.394/2026) — shared/plataforma.ts. */}
+        {linkExternoPermitido(urlDoEventoKalshi(market.seriesTicker, market.eventTicker) ?? HOME_KALSHI) && (
+          <a
+            href={linkExternoPermitido(urlDoEventoKalshi(market.seriesTicker, market.eventTicker) ?? HOME_KALSHI)}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className="p-1 text-muted-foreground hover:text-gold transition-colors"
+            aria-label="Abrir na Kalshi"
+          >
+            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+          </a>
+        )}
       </div>
 
       {/* Analisar → tela de detalhe dedicada */}

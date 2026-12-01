@@ -22,7 +22,7 @@
 import { useEffect, useState } from "react";
 import { ScrollText, ExternalLink } from "lucide-react";
 import { buscarJson } from "@/lib/api";
-import { nomeDaPlataforma } from "@shared/plataforma";
+import { linkExternoPermitido, nomeDaPlataforma } from "@shared/plataforma";
 
 interface Regra {
   regra: string | null;
@@ -60,8 +60,10 @@ export function RegraDeResolucao({ source, rawId, externalUrl }: {
           <ScrollText className="w-4 h-4 text-dado" />
           Como este mercado resolve
         </h2>
-        {externalUrl && (
-          <a href={externalUrl} target="_blank" rel="noopener noreferrer"
+        {/* Plataforma de aposta não vira link (MP 1.394/2026): o texto abaixo já
+            diz de onde a regra veio. */}
+        {linkExternoPermitido(externalUrl) && (
+          <a href={linkExternoPermitido(externalUrl)} target="_blank" rel="noopener noreferrer nofollow"
             className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors shrink-0">
             Original no {plataforma}
             <ExternalLink className="w-3 h-3" />

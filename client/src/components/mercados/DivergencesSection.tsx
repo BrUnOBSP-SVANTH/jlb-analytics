@@ -9,16 +9,26 @@ import AnimatedSection from "@/components/AnimatedSection";
 import { publishEdges, type Divergence } from "@/components/mercados/edgeStore";
 import { nomeDaPlataforma } from "@shared/plataforma";
 import { traduzir, pareceEmPortugues } from "@/lib/traducao";
+import { buscarJson } from "@/lib/api";
+
+/**
+ * NO CELULAR ELA NASCE RECOLHIDA (30/11/2026). Aberta, a caixa ocupava a
+ * primeira tela inteira de 360px — título, parágrafo de explicação, a lista e
+ * o aviso — e a pessoa que abriu "Mercados ao vivo" não via mercado nenhum
+ * antes de rolar. A linha de título continua lá, com a contagem, a um toque.
+ */
+const nasceRecolhida = () =>
+  typeof window !== "undefined" && (window.matchMedia?.("(max-width: 639px)").matches ?? false);
 
 export function DivergencesSection() {
   const [divs, setDivs] = useState<Divergence[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(nasceRecolhida);
   const [traducoes, setTraducoes] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    fetch("/api/ai/divergences")
-      .then((r) => r.ok ? r.json() as Promise<{ divergences: Divergence[] }> : null)
+    // `buscarJson` e não `fetch` cru: é a porta única para /api (CLAUDE.md).
+    void buscarJson<{ divergences: Divergence[] }>("/api/ai/divergences")
       .then((d) => { if (d?.divergences) { setDivs(d.divergences); publishEdges(d.divergences); } })
       .catch(() => {})
       .finally(() => setLoaded(true));
@@ -46,19 +56,22 @@ export function DivergencesSection() {
       <div className="mb-5 rounded-xl border border-gold/25 bg-gold/3 overflow-hidden">
         <button
           onClick={() => setCollapsed((v) => !v)}
+          aria-expanded={!collapsed}
           className="w-full flex items-center gap-2 px-4 py-3 hover:bg-gold/5 transition-colors text-left"
         >
-          <Scale className="w-4 h-4 text-gold shrink-0" />
+          <Scale className="w-4 h-4 text-gold shrink-0" aria-hidden="true" />
           <span className="text-sm font-semibold text-foreground">Onde a JLB discorda do mercado</span>
           <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-gold/15 border border-gold/30 text-gold">{divs.length}</span>
-          <span className="ml-auto text-[11px] text-muted-foreground">{collapsed ? "mostrar" : "ocultar"}</span>
+          <span className="ml-auto text-xs text-muted-foreground">{collapsed ? "mostrar" : "ocultar"}</span>
         </button>
         {!collapsed && (
           <div className="px-4 pb-4 space-y-2">
-            <p className="text-[11px] text-muted-foreground mb-1 max-w-prose">
-              Mercados onde nosso fair value de IA mais difere do preço atual. Edge = nossa estimativa − preço de mercado.
-              {" "}O preço é <strong>ao vivo</strong> e a estimativa é da data indicada: parte da diferença pode ser
-              o mercado tendo se movido depois, não discordância nossa.
+            {/* "Edge" e "fair value" saíram do texto (30/11/2026): é jargão de mesa
+                de aposta, e quem chega não sabe o que é. A conta é a mesma. */}
+            <p className="text-xs text-muted-foreground mb-1 max-w-prose leading-relaxed">
+              Mercados em que a estimativa da nossa IA mais se afasta do preço atual. A diferença é a nossa estimativa
+              menos o preço, em pontos percentuais. O preço é <strong>ao vivo</strong> e a estimativa é da data
+              indicada: parte da diferença pode ser o mercado tendo se movido depois.
             </p>
             {divs.map((d) => {
               const slug = d.marketId.replace(/^(poly-|kalshi-)/, "");
@@ -67,9 +80,12 @@ export function DivergencesSection() {
                 <Link key={d.marketId} href={href}>
                   <div className="flex items-center gap-3 p-2.5 rounded-lg bg-secondary/20 border border-border/15 hover:border-gold/30 transition-colors cursor-pointer">
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium text-foreground truncate">{d.title}</p>
+                      {/* O português é o título; o original, a linha de baixo. */}
+                      {/* Sem tradução, a linha É o original — e leva a marca de
+                          texto da fonte, que a regra de número pt-BR não alcança. */}
+                      <p className="text-sm font-medium text-foreground line-clamp-2" {...(traducoes[d.title] ? {} : { "data-fonte": "externa" })}>{traducoes[d.title] ?? d.title}</p>
                       {traducoes[d.title] && (
-                        <p className="text-[11px] text-muted-foreground truncate">{traducoes[d.title]}</p>
+                        <p className="text-[11px] text-muted-foreground truncate" lang="en" data-fonte="externa">{d.title}</p>
                       )}
                       <p className="text-[11px] text-muted-foreground mt-0.5">
                         Mercado <span className="font-mono text-foreground">{d.currentProb}%</span> ·
@@ -83,15 +99,16 @@ export function DivergencesSection() {
                       </p>
                     </div>
                     <div className={`text-center px-2.5 py-1 rounded-lg shrink-0 ${d.edge > 0 ? "bg-positive/10 text-positive" : "bg-negative/10 text-negative"}`}>
-                      <p className="text-[11px] uppercase">Edge</p>
-                      <p className="text-sm font-mono font-bold">{d.edge > 0 ? "+" : ""}{d.edge}pp</p>
+                      <p className="text-[11px]">diferença</p>
+                      <p className="text-sm font-mono font-bold">{d.edge > 0 ? "+" : ""}{d.edge} pp</p>
                     </div>
                   </div>
                 </Link>
               );
             })}
-            <p className="text-[11px] text-muted-foreground pt-1">
-              Edge alto não é lucro garantido — o mercado pode ter informação que o modelo não tem. Sempre verifique a análise completa.
+            <p className="text-xs text-muted-foreground pt-1 leading-relaxed max-w-prose">
+              Diferença grande não quer dizer que a IA está certa — o mercado pode saber algo que o modelo não sabe. É um
+              ponto de partida para estudar o caso, não uma dica.
             </p>
           </div>
         )}

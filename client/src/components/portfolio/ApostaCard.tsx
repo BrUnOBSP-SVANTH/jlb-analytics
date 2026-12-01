@@ -13,6 +13,7 @@ import { ExternalLink, Trash2, CheckCircle2, XCircle, Clock } from "lucide-react
 import AnimatedSection from "@/components/AnimatedSection";
 import type { ApostaBanca } from "@/lib/banca";
 import { retornoSeAcertar, lucroSeAcertar, valorDeMercado, precoDoLado, reais } from "@shared/banca";
+import { linkExternoPermitido } from "@shared/plataforma";
 
 const FONTE_LABEL: Record<string, string> = {
   kalshi_result: "liquidação oficial da Kalshi",
@@ -52,10 +53,11 @@ export function ApostaCard({ a, onCancelar }: { a: ApostaBanca; onCancelar: (id:
               <span className="font-mono">{reais(a.valor)} a {reais(precoEntrada)} por cota</span>
             </div>
           </div>
-          {a.urlExterna && (
-            <a href={a.urlExterna} target="_blank" rel="noopener noreferrer"
+          {/* Plataforma de aposta não vira link (MP 1.394/2026) — shared/plataforma.ts. */}
+          {linkExternoPermitido(a.urlExterna) && (
+            <a href={linkExternoPermitido(a.urlExterna)} target="_blank" rel="noopener noreferrer nofollow"
               className="text-muted-foreground hover:text-primary transition-colors" aria-label="Abrir o mercado real">
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
             </a>
           )}
         </div>

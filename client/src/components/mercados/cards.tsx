@@ -456,13 +456,25 @@ export function TituloDeMercado({ titulo, subtitulo, traducao, href, traduzindo 
           {subtitulo}
         </p>
       )}
-      {href
-        ? <Link href={href}><p className={`${classe} hover:text-gold transition-colors cursor-pointer`} data-fonte="externa">{titulo}</p></Link>
-        : <p className={classe} data-fonte="externa">{titulo}</p>}
-
-      {traducao && traducao !== titulo && (
-        <p className="text-xs text-[var(--gold-legivel)] mt-1 leading-snug italic">{traducao}</p>
-      )}
+      {/* O PORTUGUÊS É O TÍTULO quando há tradução (30/11/2026) — antes era a
+          linha miúda em itálico, e quem não lê inglês tinha de procurá-la. O
+          original segue embaixo, marcado como externo: é ele que vale na
+          liquidação, e a regra de número em pt-BR não se aplica a ele. */}
+      {(() => {
+        const traduzido = Boolean(traducao && traducao !== titulo);
+        const principal = traduzido ? traducao! : titulo;
+        const marca = traduzido ? {} : { "data-fonte": "externa" };
+        return (
+          <>
+            {href
+              ? <Link href={href}><p className={`${classe} hover:text-gold transition-colors cursor-pointer`} {...marca}>{principal}</p></Link>
+              : <p className={classe} {...marca}>{principal}</p>}
+            {traduzido && (
+              <p className="text-xs text-muted-foreground mt-1 leading-snug line-clamp-2" lang="en" data-fonte="externa">{titulo}</p>
+            )}
+          </>
+        );
+      })()}
       {traduzindo && !traducao && (
         <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
           <Languages className="w-3 h-3" aria-hidden="true" /> Traduzindo…

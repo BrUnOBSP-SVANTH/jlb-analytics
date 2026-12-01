@@ -21,7 +21,6 @@ import { ArticleDetailModal } from "@/components/noticias/AnalysisModals";
 import { loadPredictions, type StoredPrediction } from "@/lib/predictions";
 import { useSEO } from "@/hooks/useSEO";
 import { num } from "@shared/formato";
-import { HOME_KALSHI, HOME_POLYMARKET } from "@shared/linksDeMercado";
 
 // ── Articles ───────────────────────────────────────────────────────────────
 
@@ -329,9 +328,8 @@ export default function Noticias() {
               ))}
             </div>
             <p className="text-xs text-muted-foreground text-center mt-6">
-              Dados:{" "}
-              <a href={HOME_POLYMARKET} target="_blank" rel="noopener noreferrer" className="text-gold underline underline-offset-2 decoration-gold/40 hover:decoration-gold">Polymarket</a>
-              {" "}via Gamma API · Probabilidades implícitas do mercado de previsão.
+              {/* A fonte é dita, sem link: plataforma de aposta (MP 1.394/2026). */}
+              Dados: Polymarket, via Gamma API · Probabilidades implícitas do mercado de previsão.
             </p>
           </AnimatedSection>
         )}
@@ -345,9 +343,7 @@ export default function Noticias() {
               ))}
             </div>
             <p className="text-xs text-muted-foreground text-center mt-6">
-              Dados:{" "}
-              <a href={HOME_KALSHI} target="_blank" rel="noopener noreferrer" className="text-gold hover:underline">Kalshi</a>
-              {" "}via Trading API · Mercados preditivos regulamentados nos EUA.
+              Dados: Kalshi, via Trading API · Mercados de previsão regulados nos EUA e não autorizados no Brasil.
             </p>
           </AnimatedSection>
         )}

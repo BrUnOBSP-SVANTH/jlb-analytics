@@ -501,9 +501,13 @@
 
      `scrollbar-none` continua escondendo a barra: no celular ela não aparece
      mesmo, e no desktop ela ocuparia altura à toa numa faixa de 44px. */
+  /* Só a borda DIREITA esmaece — é ela que avisa "tem mais para o lado". A
+     esquerda esmaecia também, e com a lista parada no início ela comia a
+     primeira pastilha: o "Todos" de /mercados aparecia com a borda apagada,
+     como se estivesse quebrado (30/11/2026). */
   .rolagem-lateral {
-    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
-    mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent 100%);
   }
   /* Em tela larga tudo cabe: a máscara só cortaria conteúdo à toa. */
   @media (min-width: 768px) {

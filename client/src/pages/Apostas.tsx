@@ -43,12 +43,14 @@ type Filter = "all" | "reddit" | "polymarket" | "kalshi" | "manifold";
 type ViewMode = "grid" | "list";
 type SortBy = "trending" | "volume" | "prob_asc" | "prob_desc" | "newest";
 
+// Rótulos em português de quem lê (30/11/2026): "Trending" e "Prob ↓" eram
+// jargão e seta para quem não sabe o que é uma ordenação por probabilidade.
 const SORT_OPTIONS: { id: SortBy; label: string }[] = [
-  { id: "trending",   label: "Trending"   },
-  { id: "volume",     label: "Volume"     },
-  { id: "prob_desc",  label: "Prob ↓"     },
-  { id: "prob_asc",   label: "Prob ↑"     },
-  { id: "newest",     label: "Mais novos" },
+  { id: "trending",   label: "Em alta"         },
+  { id: "volume",     label: "Volume"          },
+  { id: "prob_desc",  label: "Mais prováveis"  },
+  { id: "prob_asc",   label: "Menos prováveis" },
+  { id: "newest",     label: "Mais novos"      },
 ];
 
 function sortItems(arr: TrendingItem[], sortBy: SortBy): TrendingItem[] {
@@ -459,6 +461,14 @@ export default function Apostas() {
               <p className="text-sm text-muted-foreground mt-1 max-w-xl">
                 {fraseDasFontes(fontesFora)}
               </p>
+              {/* MP 1.394/2026: a publicidade de apostas é proibida no Brasil, e
+                  Polymarket e Kalshi foram tratados como aposta e bloqueados em
+                  abril. A tela diz em que condição mostra os preços deles — e
+                  os cards dizem a fonte sem link (shared/plataforma.ts). */}
+              <p className="text-xs text-muted-foreground/90 mt-2 max-w-xl leading-relaxed">
+                Polymarket e Kalshi não são autorizados no Brasil: mostramos os preços deles como informação, para
+                estudo — sem link para apostar e sem recomendar aposta.
+              </p>
             </div>
 
             {/* Os três blocos em caixa alta ("MERCADOS / ATUALIZADO / PRÓXIMA")
@@ -568,16 +578,19 @@ export default function Apostas() {
             {/* Fileira 2: busca, ordenação e modo — juntas. Eram TRÊS fileiras
                 de controle antes do primeiro mercado da tela. */}
             <div className="flex items-center gap-2 flex-wrap">
-              {/* Busca */}
-              <div className="relative">
+              {/* Busca — linha inteira no celular. O "(/ para focar)" saiu do
+                  texto: é atalho de teclado físico, e no celular ele cortava o
+                  próprio campo ao meio ("Buscar mercados… (/ para f"). */}
+              <div className="relative w-full sm:w-auto">
                 <input
                   ref={searchRef}
                   type="search"
                   aria-label="Buscar mercados"
+                  title="Atalho no teclado: /"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Buscar mercados… (/ para focar)"
-                  className="w-full sm:w-72 pl-8 pr-3 py-1.5 rounded-lg text-xs bg-secondary/30 border border-border/30 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
+                  placeholder="Buscar mercados…"
+                  className="w-full min-w-0 sm:w-72 pl-8 pr-3 py-2 sm:py-1.5 rounded-lg text-sm sm:text-xs bg-secondary/30 border border-border/30 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
                 />
                 <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
@@ -587,12 +600,15 @@ export default function Apostas() {
 
 
               {/* Sort */}
-              <div className="flex items-center gap-1 bg-secondary/30 rounded-lg p-0.5 border border-border/20">
+              {/* No celular, a ordenação ROLA de lado em vez de quebrar: quebrada,
+                  "Prob ↓" virava duas linhas e a fileira parecia desmontada. */}
+              <div className="flex items-center gap-1 bg-secondary/30 rounded-lg p-0.5 border border-border/20 max-w-full overflow-x-auto scrollbar-none">
                 <ArrowUpDown className="w-3 h-3 text-muted-foreground ml-2 shrink-0" aria-hidden="true" />
                 {SORT_OPTIONS.map((opt) => (
                   <button key={opt.id}
                     onClick={() => setSortBy(opt.id)}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                    aria-pressed={sortBy === opt.id}
+                    className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 sm:py-1 rounded-md text-xs sm:text-[11px] font-medium transition-colors ${
                       sortBy === opt.id
                         ? "bg-background text-foreground shadow-sm"
                         : "text-muted-foreground hover:text-foreground"

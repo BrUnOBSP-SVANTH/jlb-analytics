@@ -18,6 +18,7 @@ import { track } from "@/lib/analytics";
 import { traduzir, pareceEmPortugues } from "@/lib/traducao";
 import { num, prazoEmPalavras } from "@shared/formato";
 import { HOME_POLYMARKET, urlDoEventoPoly } from "@shared/linksDeMercado";
+import { linkExternoPermitido } from "@shared/plataforma";
 import { BARRA_DA_PROBABILIDADE } from "@/lib/corDeProbabilidade";
 
 interface TrackFormProps {
@@ -265,15 +266,18 @@ export function MarketCard({ market, savedIds, onSaved, highlight = false, indic
               {tracking ? "Cancelar" : "Registrar"}
             </button>
           )}
-          <a
-            href={urlDoEventoPoly(market.eventSlug) ?? HOME_POLYMARKET}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="p-1 text-muted-foreground hover:text-gold transition-colors"
-            aria-label="Abrir no Polymarket"
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
+          {/* Plataforma de aposta não vira link (MP 1.394/2026) — shared/plataforma.ts. */}
+          {linkExternoPermitido(urlDoEventoPoly(market.eventSlug) ?? HOME_POLYMARKET) && (
+            <a
+              href={linkExternoPermitido(urlDoEventoPoly(market.eventSlug) ?? HOME_POLYMARKET)}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              className="p-1 text-muted-foreground hover:text-gold transition-colors"
+              aria-label="Abrir no Polymarket"
+            >
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+            </a>
+          )}
         </div>
       </div>
 

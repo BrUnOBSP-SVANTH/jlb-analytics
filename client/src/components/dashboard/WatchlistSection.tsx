@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { Bookmark, Bell, ArrowRight, ExternalLink, Trash2 } from "lucide-react";
+import { linkExternoPermitido } from "@shared/plataforma";
 import { loadWatchlist, removeFromWatchlist, cycleAlertThreshold, type WatchlistItem } from "@/lib/watchlist";
 import { usePushNotifications, syncPushWatchlist } from "@/hooks/usePushNotifications";
 import { num } from "@shared/formato";
@@ -119,12 +120,15 @@ export default function WatchlistSection() {
                   <Bell className="w-3 h-3" aria-hidden="true" />
                   {threshold}pp
                 </button>
-                <a href={item.externalUrl} target="_blank" rel="noopener noreferrer"
-                  className="p-1.5 rounded-md text-muted-foreground hover:text-primary transition-colors"
-                  title={`Ver no ${SOURCE_LABEL[item.source] ?? item.source}`}
-                  aria-label={`Ver na fonte (${SOURCE_LABEL[item.source] ?? item.source}): ${item.title}`}>
-                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                </a>
+                {/* Plataforma de aposta não vira link (MP 1.394/2026) — shared/plataforma.ts. */}
+                {linkExternoPermitido(item.externalUrl) && (
+                  <a href={linkExternoPermitido(item.externalUrl)} target="_blank" rel="noopener noreferrer nofollow"
+                    className="p-1.5 rounded-md text-muted-foreground hover:text-primary transition-colors"
+                    title={`Ver no ${SOURCE_LABEL[item.source] ?? item.source}`}
+                    aria-label={`Ver na fonte (${SOURCE_LABEL[item.source] ?? item.source}): ${item.title}`}>
+                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                  </a>
+                )}
                 <button
                   onClick={() => handleRemove(item.id)}
                   title="Remover da watchlist" aria-label={`Remover: ${item.title}`}

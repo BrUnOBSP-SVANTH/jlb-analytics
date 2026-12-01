@@ -34,7 +34,7 @@ import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { Bookmark, BookmarkCheck, Scale, ExternalLink, ChevronDown } from "lucide-react";
 import { type TrendingItem, CATEGORY_LABELS } from "@/lib/trending";
-import { nomeDaPlataforma, verNaPlataforma, volumeNaMoeda } from "@shared/plataforma";
+import { linkExternoPermitido, nomeDaPlataforma, verNaPlataforma, volumeNaMoeda } from "@shared/plataforma";
 import { pct, pp } from "@shared/formato";
 import { useLivePrice } from "@/lib/livePrices";
 import { useEdge } from "@/components/mercados/edgeStore";
@@ -168,18 +168,27 @@ export function MercadoLinha({ item, onCompare, inCompare, onWatch, watched }: {
               {item.subtitulo}
             </p>
           )}
+          {/* O PORTUGUÊS É O TÍTULO (30/11/2026). Até aqui o original em inglês
+              era o título e a tradução vinha miúda embaixo — num site para o
+              público brasileiro, quem não lê inglês tinha que achar a linha
+              pequena para saber do que o mercado trata. O original continua
+              logo abaixo: é ele que vale na liquidação. */}
           {destino ? (
             <Link href={destino}>
-              <h2 className="text-[0.9375rem] leading-snug text-foreground hover:text-primary transition-colors cursor-pointer">
-                {item.title}
+              <h2 className="text-[0.9375rem] leading-snug text-foreground hover:text-primary transition-colors cursor-pointer"
+                {...(traducao && traducao !== item.title ? {} : { "data-fonte": "externa" })}>
+                {traducao && traducao !== item.title ? traducao : item.title}
               </h2>
             </Link>
           ) : (
-            <h2 className="text-[0.9375rem] leading-snug text-foreground">{item.title}</h2>
+            <h2 className="text-[0.9375rem] leading-snug text-foreground"
+              {...(traducao && traducao !== item.title ? {} : { "data-fonte": "externa" })}>
+              {traducao && traducao !== item.title ? traducao : item.title}
+            </h2>
           )}
 
           {traducao && traducao !== item.title && (
-            <p className="text-[0.8125rem] leading-snug text-muted-foreground mt-0.5">{traducao}</p>
+            <p className="text-[0.8125rem] leading-snug text-muted-foreground mt-0.5" lang="en" data-fonte="externa">{item.title}</p>
           )}
 
           {/* Os desfechos de um mercado múltiplo, em uma linha. Sem eles,
@@ -342,9 +351,10 @@ export function MercadoLinha({ item, onCompare, inCompare, onWatch, watched }: {
             ? <BookmarkCheck className="w-4 h-4" aria-hidden="true" />
             : <Bookmark className="w-4 h-4" aria-hidden="true" />}
         </button>
-        {item.externalUrl && (
+        {/* Plataforma de aposta não vira link (MP 1.394/2026) — shared/plataforma.ts. */}
+        {linkExternoPermitido(item.externalUrl) && (
           <a
-            href={item.externalUrl} target="_blank" rel="noopener noreferrer"
+            href={linkExternoPermitido(item.externalUrl)} target="_blank" rel="noopener noreferrer nofollow"
             className="alvo-minimo justify-center rounded-md text-muted-foreground hover:text-foreground transition-colors"
             // Botão só de ícone: sem aria-label o leitor de tela não dizia para
             // onde ia — e o card, que diz, chegou a dizer a plataforma errada.

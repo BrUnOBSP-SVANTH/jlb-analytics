@@ -13,6 +13,7 @@ import {
 import { useSEO } from "@/hooks/useSEO";
 import PageHeader from "@/components/PageHeader";
 import { num } from "@shared/formato";
+import { linkExternoPermitido } from "@shared/plataforma";
 
 interface FeedItem {
   source: "polymarket" | "kalshi";
@@ -110,7 +111,9 @@ export default function Imprensa() {
         title="Probabilidades como conteúdo editorial"
         subtitle="A mesma probabilidade que move os mercados, pronta para a sua matéria: número ao vivo, movimento da semana e leitura em português — com histórico auditável por trás."
       />
-      <div className="max-w-4xl mx-auto px-4 py-8 space-y-14">
+      {/* Corpo alinhado ao título (forma editorial da casa): com `mx-auto` ele centralizava e descolava do cabeçalho no desktop (30/11/2026). */}
+      <div className="container py-8">
+      <div className="max-w-4xl space-y-14">
 
         {/* Valor B2B */}
         <section className="grid sm:grid-cols-3 gap-4">
@@ -182,9 +185,10 @@ export default function Imprensa() {
                     <p className="text-xs text-muted-foreground mt-1">{it.read}</p>
                     <div className="flex items-center gap-2 mt-2">
                       <span className="text-[11px] px-1.5 py-0.5 rounded bg-muted/50 text-muted-foreground">{SOURCE_LABEL[it.source] ?? it.source}</span>
-                      {it.externalUrl && (
-                        <a href={it.externalUrl} target="_blank" rel="noopener noreferrer" className="text-[11px] text-primary inline-flex items-center gap-0.5 hover:underline">
-                          fonte <ExternalLink className="w-2.5 h-2.5" />
+                      {/* Plataforma de aposta não vira link (MP 1.394/2026) — shared/plataforma.ts. */}
+                      {linkExternoPermitido(it.externalUrl) && (
+                        <a href={linkExternoPermitido(it.externalUrl)} target="_blank" rel="noopener noreferrer nofollow" className="text-[11px] text-primary inline-flex items-center gap-0.5 hover:underline">
+                          fonte <ExternalLink className="w-2.5 h-2.5" aria-hidden="true" />
                         </a>
                       )}
                     </div>
@@ -295,6 +299,7 @@ export default function Imprensa() {
         </section>
 
       </div>
+    </div>
     </div>
   );
 }

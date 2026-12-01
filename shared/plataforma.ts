@@ -41,6 +41,33 @@ export function verNaPlataforma(source: string | null | undefined): string {
   return nome ? `Ver no ${nome}` : "Ver na fonte";
 }
 
+/**
+ * Este endereço pode virar LINK? (30/11/2026)
+ *
+ * A Medida Provisória nº 1.394, de 25/09/2026, proíbe no Brasil a publicidade de
+ * apostas de quota fixa — e o art. 16, § 1º, alcança "todo conteúdo que oferte,
+ * promova, divulgue ou FACILITE O ACESSO" a elas, sem exceção para conteúdo
+ * educativo. Em abril o governo já tinha tratado Polymarket e Kalshi como aposta
+ * (Nota Técnica SPA/MF nº 2.958/2026) e determinado o bloqueio dos dois. Um
+ * botão "Ver no Polymarket" é a forma mais direta de facilitar o acesso.
+ *
+ * A fonte continua dita, em texto: o número tem origem e a origem aparece. Só
+ * deixa de ser um atalho para a plataforma. O Manifold negocia mana, não
+ * dinheiro, e o Reddit é discussão — os dois seguem com link.
+ *
+ * Reverter é tirar o host desta lista. Casa por host EXATO ou subdomínio:
+ * casar por substring já mordeu este projeto quatro vezes.
+ */
+const HOSTS_SEM_LINK = ["polymarket.com", "kalshi.com"];
+
+export function linkExternoPermitido(url: string | null | undefined): string | undefined {
+  if (!url) return undefined;
+  let host: string;
+  try { host = new URL(url).hostname.toLowerCase(); } catch { return undefined; }
+  const bloqueado = HOSTS_SEM_LINK.some((h) => host === h || host.endsWith(`.${h}`));
+  return bloqueado ? undefined : url;
+}
+
 /** O Manifold negocia mana, não dólar — ver o topo do arquivo. */
 export function negociaDinheiroReal(source: string | null | undefined): boolean {
   return source === "polymarket" || source === "kalshi";

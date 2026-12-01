@@ -118,6 +118,30 @@ export function numerosPreservados(original: string, traducao: string): boolean 
 }
 
 /**
+ * A IA começou uma palavra, desistiu e recomeçou: "Ind indicado do Partido
+ * Democrata…". Medido em 30/11/2026: 1 das 4.324 traduções guardadas — e ela
+ * virou o TÍTULO da página no dia em que o português passou a ser o título
+ * principal. Recusada aqui, a guardada é ignorada e traduzida de novo (o
+ * `salvar` faz upsert por hash).
+ *
+ * Palavra curta de verdade seguida de outra com o mesmo começo é português
+ * normal ("acordo com comissão", "vaga para Paraguai") — por isso a lista.
+ */
+const PALAVRAS_CURTAS = new Set(["com", "por", "para", "sem", "que", "dos", "das", "nos", "nas", "uma", "mais", "pela", "pelo", "como", "este", "esta", "isso", "seu", "sua", "ter", "ser", "vai", "não"]);
+export function temGagueira(texto: string): boolean {
+  // Palavra a palavra, comparando cada uma com a SEGUINTE — um regex global
+  // consumiria o espaço entre elas e pularia pares vizinhos.
+  const palavras = texto.split(/\s+/).map((p) => p.replace(/^[(“"']+|[)”"'.,:;!?]+$/g, "").toLowerCase());
+  for (let i = 0; i + 1 < palavras.length; i++) {
+    const curta = palavras[i];
+    const seguinte = palavras[i + 1];
+    if (!/^[a-zà-ÿ]{3,4}$/.test(curta) || PALAVRAS_CURTAS.has(curta)) continue;
+    if (seguinte.length > curta.length && seguinte.startsWith(curta)) return true;
+  }
+  return false;
+}
+
+/**
  * A resposta é uma tradução de verdade — vale guardar?
  *
  * Confiável NÃO quer dizer diferente: título que já estava em português volta
@@ -130,6 +154,7 @@ export function ehTraducaoConfiavel(original: string, traducao: string | null | 
   if (isTranslationError(t)) return false;
   // Título traduzido não vira parágrafo: a IA às vezes explica em vez de traduzir.
   if (t.length > Math.max(80, original.length * 2.2)) return false;
+  if (temGagueira(t) && !temGagueira(original)) return false;
   return numerosPreservados(original, t);
 }
 
